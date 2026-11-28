@@ -9,6 +9,7 @@ import br.com.duotune.framework.model.ParticipantRole;
 import br.com.duotune.model.PartyRoom;
 import br.com.duotune.repository.PartyRoomRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,6 +59,13 @@ public class PartyGuestSessionService {
     public void leave(String accessToken) {
         if (accessToken == null || accessToken.isBlank()) return;
         sessions.remove(accessToken);
+    }
+
+    public List<GroupParticipant> participantsForParty(Long partyId) {
+        return sessions.values().stream()
+                .filter(session -> Objects.equals(session.partyId(), partyId))
+                .map(GuestSession::participant)
+                .toList();
     }
 
     /** Remove as sessões da sala quando o DJ a encerra. */
