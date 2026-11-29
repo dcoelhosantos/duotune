@@ -43,6 +43,17 @@ export async function getCurrentGuestSession() {
   }
 }
 
+export async function leaveParty() {
+  const accessToken = localStorage.getItem(GUEST_SESSION_KEY);
+  if (!accessToken) return;
+
+  await request("/api/v1/parties/guest-sessions/current", {
+    method: "DELETE",
+    headers: { "X-Guest-Session": accessToken },
+  });
+  localStorage.removeItem(GUEST_SESSION_KEY);
+}
+
 export function saveGuestSession(session) {
   localStorage.setItem(GUEST_SESSION_KEY, session.accessToken);
 }

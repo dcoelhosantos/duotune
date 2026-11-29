@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getCurrentGuestSession, joinParty, saveGuestSession } from "./guestApi";
+import { getCurrentGuestSession, joinParty, leaveParty, saveGuestSession } from "./guestApi";
 
 export default function GuestJoin() {
   const [partyCode, setPartyCode] = useState("");
@@ -7,6 +7,8 @@ export default function GuestJoin() {
   const [guest, setGuest] = useState(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isLeaving, setIsLeaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -18,6 +20,9 @@ export default function GuestJoin() {
         if (active && (sessionError.status !== 401 || sessionError.code === "GUEST_SESSION_EXPIRED")) {
           setError(sessionError.message);
         }
+      })
+      .finally(() => {
+        if (active) setIsCheckingSession(false);
       });
     return () => { active = false; };
   }, []);
@@ -43,6 +48,21 @@ export default function GuestJoin() {
     }
   }
 
+  async function handleLeave() {
+    setError("");
+    setIsLeaving(true);
+    try {
+      await leaveParty();
+      setGuest(null);
+      setPartyCode("");
+      setDisplayName("");
+    } catch (leaveError) {
+      setError(leaveError.message);
+    } finally {
+      setIsLeaving(false);
+    }
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-950 px-5 py-10 text-white">
       <section className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-7 shadow-xl">
@@ -50,12 +70,23 @@ export default function GuestJoin() {
         <h1 className="mb-2 text-3xl font-bold">Entrar na festa</h1>
         <p className="mb-7 text-sm text-gray-400">Entre como convidado, sem criar uma conta.</p>
 
-        {guest ? (
+        {isCheckingSession ? (
+          <p role="status" className="text-sm text-gray-300">Verificando sua sessão...</p>
+        ) : guest ? (
           <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-200">
             <p className="font-semibold">Você entrou na festa.</p>
             <p className="mt-2 text-sm">Seu nome na sala: {guest.displayName}</p>
             <p className="text-sm">Código: {guest.partyCode}</p>
             <p className="mt-3 text-xs text-emerald-300/80">Sua sessão termina quando o DJ encerrar a festa.</p>
+            {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+            <button
+              type="button"
+              onClick={handleLeave}
+              disabled={isLeaving}
+              className="mt-4 w-full rounded-lg border border-gray-600 p-3 font-semibold transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLeaving ? "Saindo..." : "Sair da festa"}
+            </button>
           </div>
         ) : (
           <form className="space-y-5" onSubmit={handleSubmit}>

@@ -54,11 +54,22 @@ public class PartyGuestSessionService {
                 session.partyCode(), session.joinedAt());
     }
 
+    /** Ends the guest session voluntarily; deleting an unknown token is harmless. */
+    public void leave(String accessToken) {
+        if (accessToken == null || accessToken.isBlank()) return;
+        sessions.remove(accessToken);
+    }
+
     /** Remove as sessões da sala quando o DJ a encerra. */
     public int revokeForParty(Long partyId) {
-        int before = sessions.size();
-        sessions.entrySet().removeIf(entry -> Objects.equals(entry.getValue().partyId(), partyId));
-        return before - sessions.size();
+        int removed = 0;
+        for (var entry : sessions.entrySet()) {
+            if (Objects.equals(entry.getValue().partyId(), partyId)
+                    && sessions.remove(entry.getKey(), entry.getValue())) {
+                removed++;
+            }
+        }
+        return removed;
     }
 
     private GuestSession activeSession(String accessToken) {
