@@ -7,9 +7,15 @@ import java.util.Set;
 public interface MusicRoomPolicy {
     boolean canManageQueue(ParticipantGroup group, Long accountId);
 
+    boolean canEnablePlayback(ParticipantGroup group, Long accountId);
+
+    boolean canControlPlayback(ParticipantGroup group, Long accountId);
+
     boolean canStartPlayback(ParticipantGroup group, Set<Long> readyAccountIds);
 
     String queuePermissionDeniedMessage();
+
+    String playbackPermissionDeniedMessage();
 
     String playbackUnavailableMessage();
 }

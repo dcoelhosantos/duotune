@@ -64,6 +64,18 @@ public class RoomService {
         }
     }
 
+    private void requirePlaybackEnable(ParticipantGroup group, Long accountId) {
+        if (!roomPolicy.canEnablePlayback(group, accountId)) {
+            throw new ApplicationException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
+        }
+    }
+
+    private void requirePlaybackControl(ParticipantGroup group, Long accountId) {
+        if (!roomPolicy.canControlPlayback(group, accountId)) {
+            throw new ApplicationException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
+        }
+    }
+
     @Transactional(readOnly = true)
     public RoomInfo current(String email) {
         User user = user(email);
@@ -245,12 +257,14 @@ public class RoomService {
         Room room = rooms.getOrCreate(group);
         boolean verify;
         synchronized (room) {
+            requirePlaybackEnable(group, user.getId());
             if (request.ready()) requireOnline(room, user.getId());
             var lease = room.ready.get(user.getId());
             verify = request.ready() && (lease == null || lease.expiresAt() <= System.currentTimeMillis() || !lease.clientId().equals(request.clientId()));
         }
         if (verify) catalog.requirePremium(email);
         synchronized (room) {
+            requirePlaybackEnable(group, user.getId());
             if (request.ready()) {
                 requireOnline(room, user.getId());
                 if (!access.isClientActive(user.getId(), request.clientId()))
@@ -282,7 +296,7 @@ public class RoomService {
         Room room = rooms.getOrCreate(group);
         synchronized (room) {
             requireOnline(room, user.getId());
-            requireQueueControl(group, user.getId());
+            requirePlaybackControl(group, user.getId());
             if (request.revision() != room.playbackRevision) throw new ApplicationException(ErrorType.CONFLICT, "O player mudou. Tente novamente.");
             if (!"PAUSE".equals(request.action()) && !playbackReady(room))
                 throw new ApplicationException(ErrorType.CONFLICT, roomPolicy.playbackUnavailableMessage());

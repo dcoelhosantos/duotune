@@ -58,7 +58,7 @@ public class SpotifyRoomCatalog {
 
     public void requirePremium(String email) {
         if (!"premium".equals(get(email, "me").get("product"))) {
-            throw new ApplicationException(ErrorType.CONFLICT, "É necessário Spotify Premium para ouvir com seu Duo.");
+            throw new ApplicationException(ErrorType.CONFLICT, "É necessário Spotify Premium para habilitar a reprodução na sala.");
         }
     }
 

@@ -10,10 +10,17 @@ import java.util.Set;
 public class PartyTuneMusicRoomPolicy implements MusicRoomPolicy {
     @Override
     public boolean canManageQueue(ParticipantGroup group, Long accountId) {
-        if (accountId == null) return false;
-        return group.participants().stream()
-                .anyMatch(participant -> participant.role() == ParticipantRole.HOST
-                        && Objects.equals(participant.accountId(), accountId));
+        return isHost(group, accountId);
+    }
+
+    @Override
+    public boolean canEnablePlayback(ParticipantGroup group, Long accountId) {
+        return isHost(group, accountId);
+    }
+
+    @Override
+    public boolean canControlPlayback(ParticipantGroup group, Long accountId) {
+        return isHost(group, accountId);
     }
 
     @Override
@@ -31,7 +38,19 @@ public class PartyTuneMusicRoomPolicy implements MusicRoomPolicy {
     }
 
     @Override
+    public String playbackPermissionDeniedMessage() {
+        return "Somente o DJ pode habilitar ou controlar a reprodução desta festa.";
+    }
+
+    @Override
     public String playbackUnavailableMessage() {
         return "O DJ precisa conectar o Spotify Premium para reproduzir as músicas da festa.";
+    }
+
+    private boolean isHost(ParticipantGroup group, Long accountId) {
+        if (accountId == null) return false;
+        return group.participants().stream()
+                .anyMatch(participant -> participant.role() == ParticipantRole.HOST
+                        && Objects.equals(participant.accountId(), accountId));
     }
 }

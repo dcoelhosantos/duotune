@@ -44,6 +44,13 @@ class DuoTuneFrameworkPolicyTest {
         assertTrue(policy.canManageQueue(group, 1L));
         assertTrue(policy.canManageQueue(group, 2L));
         assertFalse(policy.canManageQueue(group, 3L));
+        assertTrue(policy.canEnablePlayback(group, 1L));
+        assertTrue(policy.canEnablePlayback(group, 2L));
+        assertFalse(policy.canEnablePlayback(group, 3L));
+        assertFalse(policy.canEnablePlayback(group, null));
+        assertTrue(policy.canControlPlayback(group, 1L));
+        assertTrue(policy.canControlPlayback(group, 2L));
+        assertFalse(policy.canControlPlayback(group, 3L));
         assertFalse(policy.canStartPlayback(group, Set.of(1L)));
         assertTrue(policy.canStartPlayback(group, Set.of(1L, 2L)));
     }

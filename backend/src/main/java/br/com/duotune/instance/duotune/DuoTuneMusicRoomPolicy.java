@@ -9,8 +9,17 @@ import java.util.stream.Collectors;
 public class DuoTuneMusicRoomPolicy implements MusicRoomPolicy {
     @Override
     public boolean canManageQueue(ParticipantGroup group, Long accountId) {
-        return group.participants().stream()
-                .anyMatch(participant -> java.util.Objects.equals(participant.accountId(), accountId));
+        return isMember(group, accountId);
+    }
+
+    @Override
+    public boolean canEnablePlayback(ParticipantGroup group, Long accountId) {
+        return isMember(group, accountId);
+    }
+
+    @Override
+    public boolean canControlPlayback(ParticipantGroup group, Long accountId) {
+        return isMember(group, accountId);
     }
 
     @Override
@@ -29,7 +38,17 @@ public class DuoTuneMusicRoomPolicy implements MusicRoomPolicy {
     }
 
     @Override
+    public String playbackPermissionDeniedMessage() {
+        return "Você não tem permissão para controlar a reprodução desta sala.";
+    }
+
+    @Override
     public String playbackUnavailableMessage() {
         return "Os dois precisam estar na sala com seus players Spotify Premium disponíveis.";
+    }
+
+    private boolean isMember(ParticipantGroup group, Long accountId) {
+        return accountId != null && group.participants().stream()
+                .anyMatch(participant -> java.util.Objects.equals(participant.accountId(), accountId));
     }
 }
