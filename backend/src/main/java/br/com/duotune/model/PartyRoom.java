@@ -55,9 +55,6 @@ public class PartyRoom {
     @Column(name = "playback_revision", nullable = false)
     private long playbackRevision;
 
-    @Column(name = "room_version", nullable = false)
-    private long roomVersion;
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public User getDj() { return dj; }
@@ -72,7 +69,6 @@ public class PartyRoom {
     public long getPositionMs() { return positionMs; }
     public long getPlaybackUpdatedAtMs() { return playbackUpdatedAtMs; }
     public long getPlaybackRevision() { return playbackRevision; }
-    public long getRoomVersion() { return roomVersion; }
 
     public void replaceQueueItems(List<PartyRoomQueueItem> items) {
         queueItems.clear();
@@ -81,12 +77,11 @@ public class PartyRoom {
     }
 
     public void setPlaybackState(boolean playing, long positionMs, long updatedAtMs,
-                                 long playbackRevision, long roomVersion) {
+                                 long playbackRevision) {
         this.playing = playing;
         this.positionMs = positionMs;
         this.playbackUpdatedAtMs = updatedAtMs;
         this.playbackRevision = playbackRevision;
-        this.roomVersion = roomVersion;
     }
 
     public void close() {

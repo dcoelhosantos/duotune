@@ -52,7 +52,6 @@ public class RoomStore {
 
         persistence.load(group.id()).ifPresent(saved -> {
             room.queue.addAll(saved.queue());
-            room.version = saved.roomVersion();
             room.playbackRevision = saved.playbackRevision();
             room.playing = false;
             room.positionMs = saved.positionMs();
@@ -69,7 +68,7 @@ public class RoomStore {
         room.updatedAt = now;
         room.lastPersistedAt = now;
         persistence.save(id, new RoomStatePersistence.Snapshot(
-                List.copyOf(room.queue), room.version, room.playbackRevision,
+                List.copyOf(room.queue), room.playbackRevision,
                 room.playing, room.positionMs, room.updatedAt));
     }
 

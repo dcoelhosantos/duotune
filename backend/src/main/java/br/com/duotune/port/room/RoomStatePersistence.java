@@ -10,7 +10,7 @@ public interface RoomStatePersistence {
 
     void save(Long roomId, Snapshot snapshot);
 
-    record Snapshot(List<QueueEntry> queue, long roomVersion, long playbackRevision,
+    record Snapshot(List<QueueEntry> queue, long playbackRevision,
                     boolean playing, long positionMs, long updatedAt) {
         public Snapshot {
             queue = List.copyOf(queue);

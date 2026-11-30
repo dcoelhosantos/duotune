@@ -41,12 +41,12 @@ public class PartyTuneRoomStatePersistence implements RoomStatePersistence {
         }
 
         party.setPlaybackState(snapshot.playing(), snapshot.positionMs(), snapshot.updatedAt(),
-                snapshot.playbackRevision(), snapshot.roomVersion());
+                snapshot.playbackRevision());
         parties.save(party);
     }
 
     private Snapshot snapshot(PartyRoom party) {
-        return new Snapshot(queue(party), party.getRoomVersion(), party.getPlaybackRevision(),
+        return new Snapshot(queue(party), party.getPlaybackRevision(),
                 party.isPlaying(), party.getPositionMs(), party.getPlaybackUpdatedAtMs());
     }
 
