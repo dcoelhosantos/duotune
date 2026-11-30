@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import Profile from "./pages/Profile";
 import GuestJoin from "./partytune/GuestJoin";
 import {
@@ -23,8 +24,15 @@ import Fusion from "./pages/Fusion.jsx";
 import ManageDuo from "./duo/ManageDuo.jsx";
 import MemoryAlbum from "./pages/MemoryAlbum.jsx";
 import Dedications from "./pages/Dedications";
+import { useFrameworkInstance } from "./framework/instance";
 
 function App() {
+  const { brand, features } = useFrameworkInstance();
+
+  useEffect(() => {
+    document.title = brand.name;
+  }, [brand.name]);
+
   return (
     <Router>
       <Routes>
@@ -41,17 +49,29 @@ function App() {
           <Route element={<MainLayout />}>
             <Route path="/" element={<Home />} />
             <Route path="/sala" element={<MusicRoom />} />
-            <Route path="/match" element={<MusicalMatch />} />
+            {features.musicalMatch && (
+              <Route path="/match" element={<MusicalMatch />} />
+            )}
             <Route path="/buscar" element={<Search />} />
             <Route path="/perfil" element={<Profile />} />
-            <Route path="/fusion" element={<Fusion />} />
-            <Route path="/duo" element={<ManageDuo />} />
-            <Route path="/memorias" element={<MemoryAlbum />} />
-            <Route path="/dedicacoes" element={<Dedications />} />
-            <Route element={<InviteRoute />}>
-              <Route path="/convidar" element={<GenerateInvite />} />
-              <Route path="/aceitar/:code?" element={<AcceptInvite />} />
-            </Route>
+            {features.playlistFusion && (
+              <Route path="/fusion" element={<Fusion />} />
+            )}
+            {features.duoManagement && (
+              <Route path="/duo" element={<ManageDuo />} />
+            )}
+            {features.memoryAlbum && (
+              <Route path="/memorias" element={<MemoryAlbum />} />
+            )}
+            {features.trackDedication && (
+              <Route path="/dedicacoes" element={<Dedications />} />
+            )}
+            {features.duoManagement && (
+              <Route element={<InviteRoute />}>
+                <Route path="/convidar" element={<GenerateInvite />} />
+                <Route path="/aceitar/:code?" element={<AcceptInvite />} />
+              </Route>
+            )}
             <Route path="/playlist/:id" element={<PlaylistDetails />} />
           </Route>
         </Route>

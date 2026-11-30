@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { frameworkInstance } from "../framework/instance";
 
 export default function Register() {
+  const { brand, features } = frameworkInstance;
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: "",
@@ -67,12 +69,15 @@ export default function Register() {
     <div className="min-h-screen flex">
       {/* Coluna da Esquerda (Marca) */}
       <div className="hidden lg:flex lg:w-1/2 bg-purple-950 flex-col justify-center items-center p-12 text-center">
-        <h1 className="text-5xl font-bold text-white mb-4">DuoTune</h1>
+        <h1 className="text-5xl font-bold text-white mb-4">
+          {brand.prefix}
+          <span className="text-fuchsia-400">{brand.suffix}</span>
+        </h1>
         <h2 className="text-3xl font-semibold text-fuchsia-400 mb-6">
-          Música é melhor em dupla.
+          {brand.tagline}
         </h2>
         <p className="text-purple-200 text-lg max-w-md">
-          Crie sua conta e comece a compartilhar sua trilha sonora.
+          {brand.registerDescription}
         </p>
       </div>
 
@@ -80,7 +85,7 @@ export default function Register() {
       <div className="w-full lg:w-1/2 bg-gray-950 flex items-center justify-center p-8">
         <div className="max-w-md w-full">
           <h2 className="text-3xl font-bold text-white mb-2">Criar Conta</h2>
-          <p className="text-gray-400 mb-8">Junte-se ao DuoTune</p>
+          <p className="text-gray-400 mb-8">{brand.registerSubtitle}</p>
 
           {error && (
             <div className="bg-red-500/10 border border-red-500 text-red-500 p-3 rounded mb-6 text-sm">
@@ -173,6 +178,18 @@ export default function Register() {
               Entrar
             </Link>
           </p>
+
+          {features.guestAccess && (
+            <p className="text-center text-gray-400 mt-3 text-xs">
+              Convidado de uma festa?{" "}
+              <Link
+                to="/festa/entrar"
+                className="text-fuchsia-400 hover:text-fuchsia-300 font-medium"
+              >
+                Entrar apenas com código
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

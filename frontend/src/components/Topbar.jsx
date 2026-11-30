@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FiChevronDown, FiLogOut, FiSearch, FiUser } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
+import { frameworkInstance } from "../framework/instance";
 
 export default function Topbar() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -8,6 +9,7 @@ export default function Topbar() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
+  const { features, isPartyTune } = frameworkInstance;
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -69,7 +71,11 @@ export default function Topbar() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="O que você quer ouvir?"
+            placeholder={
+              isPartyTune
+                ? "Buscar músicas para a festa..."
+                : "O que você quer ouvir?"
+            }
             className="w-full bg-gray-900 text-white rounded-full py-3 pl-12 pr-4 border border-gray-800 focus:outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500 transition-all"
           />
         </div>
@@ -108,29 +114,48 @@ export default function Topbar() {
                 Gerenciar Perfil
               </Link>
 
-              {hasDuo ? (
-                <Link
-                  to="/duo"
-                  onClick={() => setIsDropdownOpen(false)}
-                  className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
-                >
-                  Gerenciar Duo
-                </Link>
+              {features.duoManagement ? (
+                hasDuo ? (
+                  <Link
+                    to="/duo"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                  >
+                    Gerenciar Duo
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      to="/convidar"
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                    >
+                      Enviar Convite
+                    </Link>
+                    <Link
+                      to="/aceitar"
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                    >
+                      Aceitar Convite
+                    </Link>
+                  </>
+                )
               ) : (
                 <>
                   <Link
-                    to="/convidar"
+                    to="/sala"
                     onClick={() => setIsDropdownOpen(false)}
                     className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
                   >
-                    Enviar Convite
+                    Sala da Festa
                   </Link>
                   <Link
-                    to="/aceitar"
+                    to="/festa/entrar"
                     onClick={() => setIsDropdownOpen(false)}
                     className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
                   >
-                    Aceitar Convite
+                    Entrada de Convidados
                   </Link>
                 </>
               )}

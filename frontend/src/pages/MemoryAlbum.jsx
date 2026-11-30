@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom";
 import DuoEmptyState from "../components/DuoEmptyState";
 import DuoPageHeading from "../components/DuoPageHeading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FiArrowLeft,
   FiArrowRight,
+  FiHeadphones,
   FiImage,
   FiMusic,
   FiPause,
@@ -13,6 +15,7 @@ import {
   FiTrash2,
   FiX,
 } from "react-icons/fi";
+import { frameworkInstance } from "../framework/instance";
 import { memoriesApi } from "../memories/api";
 import { spotifyApi } from "../spotify/api";
 import { useSpotify } from "../spotify/SpotifyContext";
@@ -28,16 +31,22 @@ function formatDate(value) {
 }
 
 function MemoryAlbumHeading() {
+  const { brand, isPartyTune } = frameworkInstance;
   return (
     <DuoPageHeading
-      eyebrow="Nossa história"
-      title="Álbum de Memórias"
-      description="Fotos e músicas que contam a história de vocês."
+      eyebrow={isPartyTune ? "Registros do Evento" : "Nossa história"}
+      title={brand.albumLabel}
+      description={
+        isPartyTune
+          ? "Fotos e músicas que marcaram os melhores momentos da festa."
+          : "Fotos e músicas que contam a história de vocês."
+      }
     />
   );
 }
 
 export default function MemoryAlbum() {
+  const { isPartyTune } = frameworkInstance;
   const { playTrack, currentTrack, isPlaying, busy } = useSpotify();
   const [hasDuo, setHasDuo] = useState(
     () => Boolean(JSON.parse(localStorage.getItem("user") || "{}").duoId),
@@ -210,11 +219,33 @@ export default function MemoryAlbum() {
     return (
       <div className="mx-auto max-w-5xl space-y-6 pb-10">
         <MemoryAlbumHeading />
-        <DuoEmptyState
-          icon={<FiImage size={36} />}
-          title="Um álbum para vocês dois"
-          description="Forme seu Duo para guardar fotos e músicas dos momentos que vocês viveram juntos."
-        />
+        {isPartyTune ? (
+          <section className="rounded-3xl border border-gray-800 bg-gray-950 px-6 py-14 text-center text-white">
+            <div
+              aria-hidden="true"
+              className="mb-5 flex justify-center text-fuchsia-400"
+            >
+              <FiImage size={36} />
+            </div>
+            <h2 className="text-2xl font-bold">Um álbum único para cada festa</h2>
+            <p className="mx-auto mt-3 max-w-md leading-relaxed text-gray-400">
+              Inicie uma festa na sala musical para habilitar o álbum do evento e
+              reunir fotos acompanhadas das músicas que agitaram a pista.
+            </p>
+            <Link
+              to="/sala"
+              className="mt-7 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold transition-colors hover:bg-fuchsia-500"
+            >
+              <FiHeadphones aria-hidden="true" /> Ir para a Sala da Festa
+            </Link>
+          </section>
+        ) : (
+          <DuoEmptyState
+            icon={<FiImage size={36} />}
+            title="Um álbum para vocês dois"
+            description="Forme seu Duo para guardar fotos e músicas dos momentos que vocês viveram juntos."
+          />
+        )}
       </div>
     );
   }

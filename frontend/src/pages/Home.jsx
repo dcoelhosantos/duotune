@@ -7,11 +7,16 @@ import {
   FiArrowRight,
   FiX,
   FiPlay,
+  FiHeadphones,
+  FiImage,
+  FiUsers,
+  FiRadio,
 } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
 import CreatePlaylistModal from "../components/CreatePlaylistModal";
 import { playlistApi } from "../playlists/api";
 import { duoApi } from "../duo/api";
+import { frameworkInstance } from "../framework/instance";
 import { useSpotify } from "../spotify/SpotifyContext";
 
 const PlaylistCard = ({ pl }) => {
@@ -48,6 +53,7 @@ const PlaylistCard = ({ pl }) => {
 };
 
 export default function Home() {
+  const { features, isPartyTune } = frameworkInstance;
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const hasDuo =
     storedUser.duoId !== null &&
@@ -68,7 +74,7 @@ export default function Home() {
   const [showSurpriseModal, setShowSurpriseModal] = useState(false);
 
   useEffect(() => {
-    if (hasDuo) {
+    if (features.trackDedication && hasDuo) {
       duoApi("/dedications/pending")
         .then((data) => {
           if (data) {
@@ -85,7 +91,7 @@ export default function Home() {
         })
         .catch(() => {});
     }
-  }, [hasDuo]);
+  }, [features.trackDedication, hasDuo]);
 
   const handleCloseSurprise = async (play = false) => {
     sessionStorage.setItem(`surprise_shown_${surpriseTrack.id}`, "true");
@@ -133,7 +139,9 @@ export default function Home() {
 
     Promise.all([
       playlistApi(""),
-      hasDuo ? playlistApi("/duo/list").catch(() => []) : Promise.resolve([]),
+      features.sharedPartnerPlaylists && hasDuo
+        ? playlistApi("/duo/list").catch(() => [])
+        : Promise.resolve([]),
     ])
       .then(([myData, duoData]) => {
         if (active) {
@@ -151,11 +159,103 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [hasDuo]);
+  }, [features.sharedPartnerPlaylists, hasDuo]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
-      {!hasDuo && (
+      {isPartyTune && (
+        <section
+          aria-labelledby="partytune-hero-title"
+          className="space-y-6"
+        >
+          <div className="rounded-3xl border border-fuchsia-500/30 bg-gradient-to-r from-fuchsia-800/90 via-purple-900 to-gray-950 p-7 sm:p-9 shadow-xl">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
+                  <FiRadio size={14} /> Cabine do DJ · PartyTune
+                </span>
+                <h2
+                  id="partytune-hero-title"
+                  className="mt-4 text-2xl sm:text-3xl font-bold text-white"
+                >
+                  Comande o som e a energia da sua festa
+                </h2>
+                <p className="mt-2 text-sm sm:text-base text-purple-100/90 leading-relaxed">
+                  Inicie a sala do evento, compartilhe o código de acesso com os
+                  convidados sem exigir cadastro e aprove pedidos de músicas e
+                  fotos da festa em tempo real.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  to="/sala"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 shadow-md transition hover:bg-gray-100"
+                >
+                  <FiHeadphones size={18} /> Abrir Sala da Festa
+                </Link>
+                <Link
+                  to="/festa/entrar"
+                  className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
+                >
+                  <FiUsers size={18} /> Entrada de Convidados
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <Link
+              to="/sala"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiHeadphones size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Sala da Festa & Moderação
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Controle a fila e a reprodução via Spotify Premium e aprove ou
+                recuse os pedidos enviados pelos convidados.
+              </p>
+            </Link>
+
+            <Link
+              to="/memorias"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiImage size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Álbum da Festa
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Registre os melhores momentos do evento em um álbum coletivo
+                associado às músicas que marcaram a pista.
+              </p>
+            </Link>
+
+            <Link
+              to="/festa/entrar"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiUsers size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Acesso Rápido de Convidados
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Convidados entram apenas com o código da festa e o nome para
+                sugerir faixas ao DJ sem criar conta.
+              </p>
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {features.duoManagement && !hasDuo && (
         <div className="bg-gradient-to-r from-fuchsia-700 to-purple-900 rounded-2xl p-8 flex flex-col md:flex-row items-center justify-between shadow-lg border border-fuchsia-500/30">
           <div>
             <h2 className="text-2xl font-bold text-white mb-2">
@@ -175,7 +275,7 @@ export default function Home() {
         </div>
       )}
 
-      {hasPendingSurprise && (
+      {features.trackDedication && hasPendingSurprise && (
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between shadow-xl border border-fuchsia-500/50">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-fuchsia-500/20 text-fuchsia-400 shrink-0 mx-auto sm:mx-0">
@@ -214,7 +314,9 @@ export default function Home() {
               Biblioteca
             </h1>
             <p className="mt-3 text-sm text-gray-400">
-              Suas músicas, suas descobertas, suas playlists.
+              {isPartyTune
+                ? "Seus sets, repertórios e playlists geradas ao final das festas."
+                : "Suas músicas, suas descobertas, suas playlists."}
             </p>
           </div>
           <button
@@ -243,54 +345,56 @@ export default function Home() {
         )}
       </section>
 
-      <section
-        aria-labelledby="duo-playlists-title"
-        className="border-t border-gray-800 pt-8"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400">
-              Seu Duo
-            </p>
-            <h2
-              id="duo-playlists-title"
-              className="text-2xl font-semibold tracking-tight"
-            >
-              Playlists do Duo
-            </h2>
-            <p className="mt-2 text-sm text-gray-400">
-              Explore o que a sua dupla está ouvindo.
-            </p>
+      {features.sharedPartnerPlaylists && (
+        <section
+          aria-labelledby="duo-playlists-title"
+          className="border-t border-gray-800 pt-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400">
+                Seu Duo
+              </p>
+              <h2
+                id="duo-playlists-title"
+                className="text-2xl font-semibold tracking-tight"
+              >
+                Playlists do Duo
+              </h2>
+              <p className="mt-2 text-sm text-gray-400">
+                Explore o que a sua dupla está ouvindo.
+              </p>
+            </div>
           </div>
-        </div>
 
-        {loading ? (
-          <p className="text-gray-400">Carregando espaço compartilhado...</p>
-        ) : !hasDuo ? (
-          <div className="flex flex-col items-start gap-4 text-gray-500 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
-            <p>
-              Você ainda não formou um Duo. Convide sua dupla para visualizar as
-              playlists aqui!
-            </p>
-            <Link
-              to="/convidar"
-              className="inline-flex items-center gap-2 text-fuchsia-300 hover:text-fuchsia-200"
-            >
-              <FiUserPlus /> Convidar minha dupla
-            </Link>
-          </div>
-        ) : duoPlaylists.length === 0 ? (
-          <div className="text-gray-500 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
-            Seu Duo ainda não criou nenhuma playlist.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-            {duoPlaylists.map((pl) => (
-              <PlaylistCard key={`duo-${pl.id}`} pl={pl} />
-            ))}
-          </div>
-        )}
-      </section>
+          {loading ? (
+            <p className="text-gray-400">Carregando espaço compartilhado...</p>
+          ) : !hasDuo ? (
+            <div className="flex flex-col items-start gap-4 text-gray-500 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
+              <p>
+                Você ainda não formou um Duo. Convide sua dupla para visualizar as
+                playlists aqui!
+              </p>
+              <Link
+                to="/convidar"
+                className="inline-flex items-center gap-2 text-fuchsia-300 hover:text-fuchsia-200"
+              >
+                <FiUserPlus /> Convidar minha dupla
+              </Link>
+            </div>
+          ) : duoPlaylists.length === 0 ? (
+            <div className="text-gray-500 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
+              Seu Duo ainda não criou nenhuma playlist.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+              {duoPlaylists.map((pl) => (
+                <PlaylistCard key={`duo-${pl.id}`} pl={pl} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {showCreateModal && (
         <CreatePlaylistModal

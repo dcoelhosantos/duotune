@@ -21,8 +21,10 @@ import { useRoom } from "../room/RoomContext";
 import RoomPlaylists from "../room/RoomPlaylists";
 import { useSpotify } from "../spotify/SpotifyContext";
 import DedicateTrackModal from "../components/DedicateTrackModal";
+import { frameworkInstance } from "../framework/instance";
 
 export default function PlaylistDetails() {
+  const { features } = frameworkInstance;
   const { id } = useParams();
   const navigate = useNavigate();
   const { status: roomStatus } = useRoom();
@@ -398,20 +400,22 @@ export default function PlaylistDetails() {
                         <FiPlus size={18} /> Salvar na playlist
                       </button>
 
-                      <button
-                        onClick={() => {
-                          setTrackForDedication({
-                            id: track.trackSpotifyId,
-                            title: track.title,
-                            artist: track.artist,
-                            imageUrl: track.imageUrl,
-                          });
-                          setTrackMenuOpenId(null);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left text-fuchsia-400 cursor-pointer"
-                      >
-                        <FiGift size={18} /> Dedicar ao Duo
-                      </button>
+                      {features.trackDedication && (
+                        <button
+                          onClick={() => {
+                            setTrackForDedication({
+                              id: track.trackSpotifyId,
+                              title: track.title,
+                              artist: track.artist,
+                              imageUrl: track.imageUrl,
+                            });
+                            setTrackMenuOpenId(null);
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left text-fuchsia-400 cursor-pointer"
+                        >
+                          <FiGift size={18} /> Dedicar ao Duo
+                        </button>
+                      )}
 
                       {isOwner && (
                         <>

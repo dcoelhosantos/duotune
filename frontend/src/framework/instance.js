@@ -1,0 +1,185 @@
+import { useEffect, useSyncExternalStore } from "react";
+
+/**
+ * ============================================================================
+ * CONFIGURAÇÃO E SELEÇÃO DE INSTÂNCIA DO FRAMEWORK NO FRONTEND
+ * ============================================================================
+ *
+ * Como trocar entre as aplicações (DuoTune e PartyTune):
+ *
+ * 1. FORMA AUTOMÁTICA (RECOMENDADA - Backend + Frontend juntos):
+ *    Altere a propriedade `framework.instance` no arquivo do backend:
+ *    `backend/src/main/resources/application.properties`
+ *      - `framework.instance=partytune` -> Abre como PartyTune
+ *      - `framework.instance=duotune`   -> Abre como DuoTune
+ *    O frontend consulta automaticamente o endpoint `GET /api/v1/framework/instance`
+ *    e sincroniza toda a interface e as rotas com a instância ativa no backend.
+ *
+ * 2. FORMA MANUAL NO FRONTEND (Sem precisar do backend rodando):
+ *    - Defina `VITE_FRAMEWORK_INSTANCE=duotune` ou `VITE_FRAMEWORK_INSTANCE=partytune`
+ *      no arquivo `.env` da pasta `frontend/`, OU
+ *    - Altere a constante `FALLBACK_INSTANCE` logo abaixo para `"duotune"` ou `"partytune"`.
+ * ============================================================================
+ */
+const FALLBACK_INSTANCE = "partytune";
+const STORAGE_KEY = "framework.activeInstance";
+
+const INSTANCES = {
+  duotune: {
+    id: "duotune",
+    isDuoTune: true,
+    isPartyTune: false,
+    brand: {
+      name: "DuoTune",
+      prefix: "Duo",
+      suffix: "Tune",
+      shortInitial: "D",
+      tagline: "Música é melhor em dupla.",
+      loginSubtitle: "Bem-vindo de volta! <3",
+      loginDescription:
+        "Conecte-se, compartilhe, descubra e viva a música de um jeito único com quem você ama.",
+      registerSubtitle: "Junte-se ao DuoTune",
+      registerDescription:
+        "Crie sua conta e comece a compartilhar sua trilha sonora.",
+      sectionTitle: "Seu Duo",
+      roomLabel: "Sala Musical",
+      albumLabel: "Álbum de Memórias",
+    },
+    features: {
+      musicalMatch: true,
+      playlistFusion: true,
+      trackDedication: true,
+      duoManagement: true,
+      sharedPartnerPlaylists: true,
+      memoryAlbum: true,
+      finalQueuePlaylist: false,
+      guestAccess: false,
+    },
+  },
+  partytune: {
+    id: "partytune",
+    isDuoTune: false,
+    isPartyTune: true,
+    brand: {
+      name: "PartyTune",
+      prefix: "Party",
+      suffix: "Tune",
+      shortInitial: "P",
+      tagline: "A trilha sonora da festa no seu comando.",
+      loginSubtitle: "Painel do DJ · Entre para comandar a festa",
+      loginDescription:
+        "Crie a sala do seu evento, compartilhe o código com os convidados e gerencie pedidos de músicas e fotos da festa.",
+      registerSubtitle: "Crie sua conta de DJ no PartyTune",
+      registerDescription:
+        "Cadastre-se como DJ para abrir salas de festa, moderar sugestões dos convidados e salvar a playlist oficial do evento.",
+      sectionTitle: "Sua Festa",
+      roomLabel: "Sala da Festa",
+      albumLabel: "Álbum da Festa",
+    },
+    features: {
+      musicalMatch: false,
+      playlistFusion: false,
+      trackDedication: false,
+      duoManagement: false,
+      sharedPartnerPlaylists: false,
+      memoryAlbum: true,
+      finalQueuePlaylist: true,
+      guestAccess: true,
+    },
+  },
+};
+
+const envInstanceKey = import.meta.env.VITE_FRAMEWORK_INSTANCE
+  ?.trim()
+  .toLowerCase();
+
+function resolveInitialInstanceKey() {
+  if (envInstanceKey && INSTANCES[envInstanceKey]) {
+    return envInstanceKey;
+  }
+  try {
+    const cached = localStorage.getItem(STORAGE_KEY)?.trim().toLowerCase();
+    if (cached && INSTANCES[cached]) {
+      return cached;
+    }
+  } catch {
+    // Ignora erro caso localStorage esteja indisponível.
+  }
+  return FALLBACK_INSTANCE;
+}
+
+let activeKey = resolveInitialInstanceKey();
+const listeners = new Set();
+
+function setActiveInstanceKey(nextKey) {
+  const normalized = nextKey?.trim().toLowerCase();
+  if (!normalized || !INSTANCES[normalized] || normalized === activeKey) {
+    return;
+  }
+  activeKey = normalized;
+  try {
+    localStorage.setItem(STORAGE_KEY, normalized);
+  } catch {
+    // Ignora erro caso localStorage esteja indisponível.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot() {
+  return INSTANCES[activeKey];
+}
+
+let syncStarted = false;
+
+/**
+ * Consulta o backend (/api/v1/framework/instance) para descobrir qual instância
+ * está configurada no application.properties, a menos que VITE_FRAMEWORK_INSTANCE
+ * tenha sido fixada manualmente no ambiente do Vite.
+ */
+export function syncFrameworkInstanceWithBackend() {
+  if (envInstanceKey && INSTANCES[envInstanceKey]) {
+    return;
+  }
+  if (syncStarted) return;
+  syncStarted = true;
+
+  fetch("/api/v1/framework/instance")
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (data?.instance && INSTANCES[data.instance.trim().toLowerCase()]) {
+        setActiveInstanceKey(data.instance);
+      }
+    })
+    .catch(() => {
+      // Se o backend estiver offline, mantém a instância de fallback (FALLBACK_INSTANCE).
+    });
+}
+
+/**
+ * Hook React para componentes que precisam reagir automaticamente caso o backend
+ * informe uma instância diferente da inicial.
+ */
+export function useFrameworkInstance() {
+  const instance = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  useEffect(() => {
+    syncFrameworkInstanceWithBackend();
+  }, []);
+
+  return instance;
+}
+
+/**
+ * Proxy que reflete sempre a instância ativa atual (`duotune` ou `partytune`),
+ * permitindo leitura direta (`frameworkInstance.brand`, `frameworkInstance.features`).
+ */
+export const frameworkInstance = new Proxy(INSTANCES[FALLBACK_INSTANCE], {
+  get(_target, prop) {
+    return INSTANCES[activeKey][prop];
+  },
+});

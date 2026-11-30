@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
+import { frameworkInstance } from "../framework/instance";
 
 export default function Login() {
+  const { brand, features } = frameworkInstance;
   const location = useLocation();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState(null);
@@ -36,7 +38,7 @@ export default function Login() {
       if (!response.ok) {
         const messages = {
           401: "Credenciais inválidas.",
-          403: "O servidor bloqueou o acesso. Verifique o endereço usado para abrir o DuoTune.",
+          403: `O servidor bloqueou o acesso. Verifique o endereço usado para abrir o ${brand.name}.`,
         };
         setError(
           data?.message ||
@@ -67,13 +69,15 @@ export default function Login() {
     <div className="min-h-screen flex">
       {/* Coluna da Esquerda (Marca) - Oculta em celulares */}
       <div className="hidden lg:flex lg:w-1/2 bg-purple-950 flex-col justify-center items-center p-12 text-center">
-        <h1 className="text-5xl font-bold text-white mb-4">DuoTune</h1>
+        <h1 className="text-5xl font-bold text-white mb-4">
+          {brand.prefix}
+          <span className="text-fuchsia-400">{brand.suffix}</span>
+        </h1>
         <h2 className="text-3xl font-semibold text-fuchsia-400 mb-6">
-          Música é melhor em dupla.
+          {brand.tagline}
         </h2>
         <p className="text-purple-200 text-lg max-w-md">
-          Conecte-se, compartilhe, descubra e viva a música de um jeito único
-          com quem você ama.
+          {brand.loginDescription}
         </p>
       </div>
 
@@ -81,14 +85,15 @@ export default function Login() {
       <div className="w-full lg:w-1/2 bg-gray-950 flex items-center justify-center p-8">
         <div className="max-w-md w-full">
           <h2 className="text-3xl font-bold text-white mb-2">Entrar</h2>
-          <p className="text-gray-400 mb-8">Bem-vindo de volta! &lt;3</p>
+          <p className="text-gray-400 mb-8">{brand.loginSubtitle}</p>
 
           {location.state?.sessionExpired && !error && (
             <p
               role="status"
               className="mb-6 rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
             >
-              Sua sessão do DuoTune expirou. Entre novamente para continuar.
+              Sua sessão do {brand.name} expirou. Entre novamente para
+              continuar.
             </p>
           )}
 
@@ -147,6 +152,23 @@ export default function Login() {
               Criar conta
             </Link>
           </p>
+
+          {features.guestAccess && (
+            <div className="mt-6 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 p-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wider text-fuchsia-300">
+                Vai participar como convidado?
+              </p>
+              <p className="mt-1 text-xs text-gray-300">
+                Você não precisa de conta para entrar na festa e pedir músicas.
+              </p>
+              <Link
+                to="/festa/entrar"
+                className="mt-3 inline-block w-full rounded-lg border border-fuchsia-400/50 bg-gray-900/80 px-4 py-2.5 text-sm font-semibold text-fuchsia-200 transition hover:bg-fuchsia-600 hover:text-white"
+              >
+                Entrar com código da festa
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>
