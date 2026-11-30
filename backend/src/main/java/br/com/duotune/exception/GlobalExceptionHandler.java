@@ -47,7 +47,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> business(BusinessException error, HttpServletRequest request) {
         int status = switch (error.getCode()) {
             case "USER_NOT_FOUND" -> request.getRequestURI().startsWith("/api/v1/rooms/") ? 400 : 404;
-            case "INVITATION_NOT_FOUND", "PLAYLIST_NOT_FOUND" -> 404;
+            case "INVITATION_NOT_FOUND", "PLAYLIST_NOT_FOUND", "PARTY_NOT_FOUND" -> 404;
+            case "GUEST_SESSION_INVALID", "GUEST_SESSION_EXPIRED" -> 401;
             case "INVALID_INVITATION", "UNAUTHORIZED_ACTION" -> 403;
             case "SELF_INVITATION", "INVALID_OPERATION" -> 400;
             case "INVALID_CREDENTIALS" -> 401;

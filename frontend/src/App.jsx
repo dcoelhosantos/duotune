@@ -1,4 +1,5 @@
 import Profile from "./pages/Profile";
+import GuestJoin from "./partytune/GuestJoin";
 import {
   Navigate,
   Route,
@@ -27,6 +28,7 @@ function App() {
   return (
     <Router>
       <Routes>
+        <Route path="/festa/entrar" element={<GuestJoin />} />
         {/* Rotas Públicas */}
         <Route element={<PublicRoute />}>
           <Route path="/entrar" element={<Login />} />

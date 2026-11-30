@@ -43,6 +43,7 @@ public class SecurityConfig {
                     "/error",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
+                    "/api/v1/parties/guest-sessions/**",
                     "/swagger-ui.html")
                 .permitAll()
                 .anyRequest().authenticated()
@@ -68,7 +69,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(frontendUrl));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Guest-Session"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
