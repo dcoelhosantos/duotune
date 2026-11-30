@@ -36,7 +36,9 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/festa/entrar" element={<GuestJoin />} />
+        {features.guestAccess && (
+          <Route path="/festa/entrar" element={<GuestJoin />} />
+        )}
         {/* Rotas Públicas */}
         <Route element={<PublicRoute />}>
           <Route path="/entrar" element={<Login />} />

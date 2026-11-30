@@ -5,10 +5,10 @@ import { useSearchParams } from "react-router-dom";
 import { profileApi } from "../profile/api";
 import { spotifyApi } from "../spotify/api";
 import { useSpotify } from "../spotify/SpotifyContext";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Profile() {
-  const { brand, isPartyTune } = frameworkInstance;
+  const { brand, isPartyTune } = useFrameworkInstance();
   const { connected, loading } = useSpotify();
   const [params] = useSearchParams();
   const [user, setUser] = useState(() =>

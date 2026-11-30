@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Login() {
-  const { brand, features } = frameworkInstance;
+  const { brand, features } = useFrameworkInstance();
   const location = useLocation();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState(null);

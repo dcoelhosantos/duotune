@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FiArrowLeft,
   FiArrowRight,
+  FiCalendar,
   FiHeadphones,
   FiImage,
   FiMusic,
@@ -15,12 +16,33 @@ import {
   FiTrash2,
   FiX,
 } from "react-icons/fi";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 import { memoriesApi } from "../memories/api";
 import { spotifyApi } from "../spotify/api";
 import { useSpotify } from "../spotify/SpotifyContext";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+
+const PLACEHOLDER_PARTY_ALBUMS = [
+  {
+    id: "party-1",
+    partyCode: "PTY-8F4K2",
+    title: "Festa PTY-8F4K2",
+    date: "Realizada recentemente",
+    status: "Encerrada",
+    photoCount: 12,
+    highlightTrack: "One More Time · Daft Punk",
+  },
+  {
+    id: "party-2",
+    partyCode: "PTY-3M9R7",
+    title: "Festa PTY-3M9R7",
+    date: "Evento anterior",
+    status: "Encerrada",
+    photoCount: 8,
+    highlightTrack: "Titanium · David Guetta ft. Sia",
+  },
+];
 
 function formatDate(value) {
   return new Date(value).toLocaleDateString("pt-BR", {
@@ -31,14 +53,14 @@ function formatDate(value) {
 }
 
 function MemoryAlbumHeading() {
-  const { brand, isPartyTune } = frameworkInstance;
+  const { brand, isPartyTune } = useFrameworkInstance();
   return (
     <DuoPageHeading
-      eyebrow={isPartyTune ? "Registros do Evento" : "Nossa história"}
-      title={brand.albumLabel}
+      eyebrow={isPartyTune ? "Histórico de Eventos do DJ" : "Nossa história"}
+      title={isPartyTune ? "Álbuns das Festas" : brand.albumLabel}
       description={
         isPartyTune
-          ? "Fotos e músicas que marcaram os melhores momentos da festa."
+          ? "Consulte os álbuns de todas as festas que você já realizou e reveja os registros aprovados de cada evento."
           : "Fotos e músicas que contam a história de vocês."
       }
     />
@@ -46,7 +68,7 @@ function MemoryAlbumHeading() {
 }
 
 export default function MemoryAlbum() {
-  const { isPartyTune } = frameworkInstance;
+  const { isPartyTune } = useFrameworkInstance();
   const { playTrack, currentTrack, isPlaying, busy } = useSpotify();
   const [hasDuo, setHasDuo] = useState(
     () => Boolean(JSON.parse(localStorage.getItem("user") || "{}").duoId),
@@ -83,6 +105,7 @@ export default function MemoryAlbum() {
   }, []);
 
   useEffect(() => {
+    if (isPartyTune) return;
     let active = true;
     memoriesApi()
       .then((data) => {
@@ -99,7 +122,7 @@ export default function MemoryAlbum() {
     return () => {
       active = false;
     };
-  }, [markDuoInactive]);
+  }, [isPartyTune, markDuoInactive]);
 
   const currentMemory = memories[currentIndex];
   const isCurrentTrackPlaying =
@@ -211,41 +234,93 @@ export default function MemoryAlbum() {
     navigateTo(nextIndex);
   }
 
-  if (loading) {
+  if (!isPartyTune && loading) {
     return <p className="p-8 text-gray-400">Carregando álbum de memórias...</p>;
+  }
+
+  if (isPartyTune) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-8 pb-10">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <MemoryAlbumHeading />
+          <Link
+            to="/sala"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-500"
+          >
+            <FiHeadphones /> Ir para a Sala da Festa
+          </Link>
+        </header>
+
+        <section
+          aria-label="Lista de álbuns das festas realizadas"
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-white">
+              Festas Realizadas pelo DJ
+            </h2>
+            <span className="text-xs text-gray-400">
+              1 álbum único por festa
+            </span>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {PLACEHOLDER_PARTY_ALBUMS.map((album) => (
+              <article
+                key={album.id}
+                className="flex flex-col justify-between rounded-2xl border border-gray-800 bg-gray-950 p-6 transition hover:border-fuchsia-500/40"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-1 text-xs font-semibold text-fuchsia-300">
+                      {album.partyCode}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+                      <FiCalendar size={13} /> {album.date}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 flex h-40 items-center justify-center rounded-xl border border-gray-800/80 bg-gradient-to-br from-purple-950/60 via-gray-900 to-gray-950 text-fuchsia-400">
+                    <div className="text-center">
+                      <FiImage size={34} className="mx-auto mb-2 opacity-80" />
+                      <p className="text-xs text-gray-300 font-medium">
+                        {album.photoCount} fotos aprovadas pelo DJ
+                      </p>
+                    </div>
+                  </div>
+
+                  <h3 className="mt-4 text-xl font-bold text-white">
+                    {album.title}
+                  </h3>
+                  <p className="mt-1 flex items-center gap-2 text-xs text-gray-400">
+                    <FiMusic className="text-fuchsia-400 shrink-0" />
+                    <span>Destaque: {album.highlightTrack}</span>
+                  </p>
+                </div>
+
+                <div className="mt-5 border-t border-gray-800/80 pt-4 flex items-center justify-between text-xs text-gray-400">
+                  <span>Status: {album.status}</span>
+                  <span className="font-semibold text-fuchsia-300">
+                    Álbum salvo na conta do DJ
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
   }
 
   if (!hasDuo) {
     return (
       <div className="mx-auto max-w-5xl space-y-6 pb-10">
         <MemoryAlbumHeading />
-        {isPartyTune ? (
-          <section className="rounded-3xl border border-gray-800 bg-gray-950 px-6 py-14 text-center text-white">
-            <div
-              aria-hidden="true"
-              className="mb-5 flex justify-center text-fuchsia-400"
-            >
-              <FiImage size={36} />
-            </div>
-            <h2 className="text-2xl font-bold">Um álbum único para cada festa</h2>
-            <p className="mx-auto mt-3 max-w-md leading-relaxed text-gray-400">
-              Inicie uma festa na sala musical para habilitar o álbum do evento e
-              reunir fotos acompanhadas das músicas que agitaram a pista.
-            </p>
-            <Link
-              to="/sala"
-              className="mt-7 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold transition-colors hover:bg-fuchsia-500"
-            >
-              <FiHeadphones aria-hidden="true" /> Ir para a Sala da Festa
-            </Link>
-          </section>
-        ) : (
-          <DuoEmptyState
-            icon={<FiImage size={36} />}
-            title="Um álbum para vocês dois"
-            description="Forme seu Duo para guardar fotos e músicas dos momentos que vocês viveram juntos."
-          />
-        )}
+        <DuoEmptyState
+          icon={<FiImage size={36} />}
+          title="Um álbum para vocês dois"
+          description="Forme seu Duo para guardar fotos e músicas dos momentos que vocês viveram juntos."
+        />
       </div>
     );
   }

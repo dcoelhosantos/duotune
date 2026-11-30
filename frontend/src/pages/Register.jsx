@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Register() {
-  const { brand, features } = frameworkInstance;
+  const { brand, features } = useFrameworkInstance();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: "",

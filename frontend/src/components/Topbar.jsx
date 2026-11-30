@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FiChevronDown, FiLogOut, FiSearch, FiUser } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Topbar() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -9,7 +9,7 @@ export default function Topbar() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
-  const { features, isPartyTune } = frameworkInstance;
+  const { features, isPartyTune } = useFrameworkInstance();
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -56,6 +56,14 @@ export default function Topbar() {
     localStorage.removeItem("user");
     localStorage.removeItem("pendingInvite");
     navigate("/entrar");
+  };
+
+  const enterOtherPartyAsGuest = () => {
+    setIsDropdownOpen(false);
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("pendingInvite");
+    navigate("/festa/entrar");
   };
 
   return (
@@ -150,13 +158,13 @@ export default function Topbar() {
                   >
                     Sala da Festa
                   </Link>
-                  <Link
-                    to="/festa/entrar"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                  <button
+                    type="button"
+                    onClick={enterOtherPartyAsGuest}
+                    className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors cursor-pointer"
                   >
-                    Entrada de Convidados
-                  </Link>
+                    Entrar como Convidado
+                  </button>
                 </>
               )}
 

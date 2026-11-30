@@ -21,10 +21,10 @@ import { useRoom } from "../room/RoomContext";
 import RoomPlaylists from "../room/RoomPlaylists";
 import { useSpotify } from "../spotify/SpotifyContext";
 import DedicateTrackModal from "../components/DedicateTrackModal";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function PlaylistDetails() {
-  const { features } = frameworkInstance;
+  const { features } = useFrameworkInstance();
   const { id } = useParams();
   const navigate = useNavigate();
   const { status: roomStatus } = useRoom();

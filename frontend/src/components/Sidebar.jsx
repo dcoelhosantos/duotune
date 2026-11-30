@@ -8,12 +8,12 @@ import {
   FiRadio,
 } from "react-icons/fi";
 import { Link, NavLink } from "react-router-dom";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 import { useRoom } from "../room/RoomContext";
 
 export default function Sidebar() {
   const { info, snapshot, joined } = useRoom();
-  const { brand, features, isDuoTune, isPartyTune } = frameworkInstance;
+  const { brand, features, isDuoTune, isPartyTune } = useFrameworkInstance();
   const partnerWaiting =
     isDuoTune &&
     !joined &&
@@ -136,21 +136,6 @@ export default function Sidebar() {
             >
               <FiGift size={24} className="shrink-0" />
               <span className="sr-only md:not-sr-only">Dedicatórias</span>
-            </NavLink>
-          )}
-
-          {features.guestAccess && (
-            <NavLink
-              to="/festa/entrar"
-              title="Entrada de Convidados"
-              className={({ isActive }) =>
-                `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
-              }
-            >
-              <FiUsers size={24} className="shrink-0" />
-              <span className="sr-only md:not-sr-only">
-                Entrada de Convidados
-              </span>
             </NavLink>
           )}
         </div>

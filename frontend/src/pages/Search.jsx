@@ -4,10 +4,10 @@ import { FiPause, FiPlay, FiPlus, FiSearch, FiGift } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
 import AddToPlaylistModal from "../components/AddToPlaylistModal";
 import DedicateTrackModal from "../components/DedicateTrackModal";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Search() {
-  const { features } = frameworkInstance;
+  const { features } = useFrameworkInstance();
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q");
   const [searchResult, setSearchResult] = useState(null);

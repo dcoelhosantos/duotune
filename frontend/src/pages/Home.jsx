@@ -16,7 +16,7 @@ import { Link, useNavigate } from "react-router-dom";
 import CreatePlaylistModal from "../components/CreatePlaylistModal";
 import { playlistApi } from "../playlists/api";
 import { duoApi } from "../duo/api";
-import { frameworkInstance } from "../framework/instance";
+import { useFrameworkInstance } from "../framework/instance";
 import { useSpotify } from "../spotify/SpotifyContext";
 
 const PlaylistCard = ({ pl }) => {
@@ -53,7 +53,7 @@ const PlaylistCard = ({ pl }) => {
 };
 
 export default function Home() {
-  const { features, isPartyTune } = frameworkInstance;
+  const { features, isPartyTune } = useFrameworkInstance();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const hasDuo =
     storedUser.duoId !== null &&
@@ -161,6 +161,13 @@ export default function Home() {
     };
   }, [features.sharedPartnerPlaylists, hasDuo]);
 
+  const handleEnterOtherPartyAsGuest = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("pendingInvite");
+    navigate("/festa/entrar");
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
       {isPartyTune && (
@@ -193,17 +200,18 @@ export default function Home() {
                 >
                   <FiHeadphones size={18} /> Abrir Sala da Festa
                 </Link>
-                <Link
-                  to="/festa/entrar"
-                  className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
+                <button
+                  type="button"
+                  onClick={handleEnterOtherPartyAsGuest}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
                 >
-                  <FiUsers size={18} /> Entrada de Convidados
-                </Link>
+                  <FiUsers size={18} /> Entrar em Outra Festa como Convidado
+                </button>
               </div>
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             <Link
               to="/sala"
               className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
@@ -228,27 +236,11 @@ export default function Home() {
                 <FiImage size={22} />
               </div>
               <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Álbum da Festa
+                Álbuns das Festas
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Registre os melhores momentos do evento em um álbum coletivo
-                associado às músicas que marcaram a pista.
-              </p>
-            </Link>
-
-            <Link
-              to="/festa/entrar"
-              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-            >
-              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                <FiUsers size={22} />
-              </div>
-              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Acesso Rápido de Convidados
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Convidados entram apenas com o código da festa e o nome para
-                sugerir faixas ao DJ sem criar conta.
+                Consulte os álbuns de todas as festas que você já realizou e as
+                fotos aprovadas de cada evento.
               </p>
             </Link>
           </div>
