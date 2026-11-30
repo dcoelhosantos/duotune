@@ -15,15 +15,7 @@ public final class PartyTrackRequestDtos {
     public record CreateTrackRequest(
             @NotBlank(message = "Informe a música que deseja sugerir.")
             @Size(max = 255, message = "Identificador da música inválido.")
-            String trackId,
-            @NotBlank(message = "Informe o título da música.")
-            @Size(max = 255, message = "O título da música é muito longo.")
-            String title,
-            @NotBlank(message = "Informe o artista da música.")
-            @Size(max = 255, message = "O nome do artista é muito longo.")
-            String artist,
-            @Size(max = 512, message = "A URL da capa é inválida.")
-            String imageUrl) {}
+            String trackId) {}
 
     public record TrackRequestInfo(
             Long id,

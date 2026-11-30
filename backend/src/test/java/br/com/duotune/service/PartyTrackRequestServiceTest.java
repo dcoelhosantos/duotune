@@ -17,14 +17,12 @@ import br.com.duotune.framework.policy.ParticipantLinkPolicy;
 import br.com.duotune.instance.partytune.PartyTuneMusicRoomPolicy;
 import br.com.duotune.model.PartyRoom;
 import br.com.duotune.model.PartyTrackRequest;
-import br.com.duotune.model.TrackMetadata;
 import br.com.duotune.model.User;
 import br.com.duotune.model.enums.PartyTrackRequestStatus;
 import br.com.duotune.port.music.TrackCatalog;
 import br.com.duotune.port.music.TrackSearch;
 import br.com.duotune.repository.PartyRoomRepository;
 import br.com.duotune.repository.PartyTrackRequestRepository;
-import br.com.duotune.repository.TrackMetadataRepository;
 import br.com.duotune.repository.UserRepository;
 import java.time.Instant;
 import java.util.List;
@@ -32,10 +30,12 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class PartyTrackRequestServiceTest {
@@ -47,7 +47,6 @@ class PartyTrackRequestServiceTest {
     private PartyGuestSessionService guestSessions;
     private TrackSearch trackSearch;
     private TrackCatalog trackCatalog;
-    private TrackMetadataRepository trackMetadata;
     private RoomService roomService;
     private ParticipantLinkPolicy participantLinks;
     private PartyTrackRequestService service;
@@ -60,44 +59,48 @@ class PartyTrackRequestServiceTest {
         guestSessions = mock(PartyGuestSessionService.class);
         trackSearch = mock(TrackSearch.class);
         trackCatalog = mock(TrackCatalog.class);
-        trackMetadata = mock(TrackMetadataRepository.class);
         roomService = mock(RoomService.class);
         participantLinks = mock(ParticipantLinkPolicy.class);
 
         service = new PartyTrackRequestService(
                 requests, parties, users, guestSessions, trackSearch,
-                trackCatalog, trackMetadata, roomService, participantLinks);
+                trackCatalog, roomService, participantLinks);
     }
 
     @Test
-    void guestSubmitsPendingRequestAssociatedToRoomWithoutAddingToQueue() {
+    void guestSubmitsPendingRequestWithCanonicalServerMetadataWithoutAddingToQueue() {
         User dj = user(1L, "dj@party.com", "DJ Ana");
         PartyRoom party = activeParty(10L, dj, "PTY-12345");
         UUID guestId = UUID.randomUUID();
         SessionInfo guestSession = new SessionInfo(guestId, "Carlos", 10L, "PTY-12345", Instant.now());
+        TrackCatalog.Track canonical = new TrackCatalog.Track(
+                VALID_TRACK_ID, "Never Gonna Give You Up", "Rick Astley", "https://img/canonical.jpg", 213000L);
 
         when(guestSessions.current("guest-token")).thenReturn(guestSession);
         when(parties.findById(10L)).thenReturn(Optional.of(party));
         when(requests.existsByPartyRoom_IdAndTrackIdAndStatus(10L, VALID_TRACK_ID, PartyTrackRequestStatus.PENDING))
                 .thenReturn(false);
-        when(trackMetadata.findById(VALID_TRACK_ID)).thenReturn(Optional.of(new TrackMetadata(VALID_TRACK_ID, 213000L)));
+        when(trackCatalog.track("dj@party.com", VALID_TRACK_ID)).thenReturn(canonical);
         when(requests.save(any(PartyTrackRequest.class))).thenAnswer(invocation -> {
             PartyTrackRequest saved = invocation.getArgument(0);
             saved.setId(55L);
             return saved;
         });
 
-        TrackRequestInfo result = service.submit("guest-token",
-                new CreateTrackRequest(VALID_TRACK_ID, "Never Gonna Give You Up", "Rick Astley", "https://img/1.jpg"));
+        TrackRequestInfo result = service.submit("guest-token", new CreateTrackRequest(VALID_TRACK_ID));
 
         assertEquals(55L, result.id());
         assertEquals(10L, result.partyId());
         assertEquals(guestId, result.guestId());
         assertEquals("Carlos", result.guestName());
         assertEquals(VALID_TRACK_ID, result.trackId());
+        assertEquals("Never Gonna Give You Up", result.title());
+        assertEquals("Rick Astley", result.artist());
+        assertEquals("https://img/canonical.jpg", result.imageUrl());
         assertEquals(213000L, result.durationMs());
         assertEquals(PartyTrackRequestStatus.PENDING, result.status());
         assertNull(result.moderatedAt());
+        verify(trackCatalog).track("dj@party.com", VALID_TRACK_ID);
         verifyNoInteractions(roomService);
     }
 
@@ -112,12 +115,12 @@ class PartyTrackRequestServiceTest {
         when(requests.existsByPartyRoom_IdAndTrackIdAndStatus(10L, VALID_TRACK_ID, PartyTrackRequestStatus.PENDING))
                 .thenReturn(true);
 
-        BusinessException error = assertThrows(BusinessException.class, () -> service.submit("guest-token",
-                new CreateTrackRequest(VALID_TRACK_ID, "Música", "Artista", null)));
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.submit("guest-token", new CreateTrackRequest(VALID_TRACK_ID)));
 
         assertEquals("TRACK_REQUEST_ALREADY_PENDING", error.getCode());
         verify(requests, never()).save(any());
-        verifyNoInteractions(roomService);
+        verifyNoInteractions(trackCatalog, roomService);
     }
 
     @Test
@@ -125,39 +128,64 @@ class PartyTrackRequestServiceTest {
         when(guestSessions.current("bad-token"))
                 .thenThrow(new BusinessException("GUEST_SESSION_INVALID", "Sessão inválida."));
 
-        BusinessException error = assertThrows(BusinessException.class, () -> service.submit("bad-token",
-                new CreateTrackRequest(VALID_TRACK_ID, "Música", "Artista", null)));
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.submit("bad-token", new CreateTrackRequest(VALID_TRACK_ID)));
 
         assertEquals("GUEST_SESSION_INVALID", error.getCode());
-        verifyNoInteractions(requests, roomService);
+        verifyNoInteractions(requests, trackCatalog, roomService);
     }
 
     @Test
-    void djAcceptsPendingRequestAndInsertsTrackIntoQueue() {
+    void djAcceptsPendingRequestAtomicallyBeforeInsertingTrackIntoQueue() {
         User dj = user(1L, "dj@party.com", "DJ Ana");
         PartyRoom party = activeParty(10L, dj, "PTY-12345");
         PartyTrackRequest pending = new PartyTrackRequest(
                 party, UUID.randomUUID(), "Carlos", VALID_TRACK_ID,
-                "Evidências", "Chitãozinho & Xororó", "https://img/ev.jpg", null);
+                "Evidências", "Chitãozinho & Xororó", "https://img/ev.jpg", 296000L);
         pending.setId(77L);
 
-        TrackCatalog.Track resolved = new TrackCatalog.Track(
+        TrackCatalog.Track expectedTrack = new TrackCatalog.Track(
                 VALID_TRACK_ID, "Evidências", "Chitãozinho & Xororó", "https://img/ev.jpg", 296000L);
 
         when(users.findByEmail("dj@party.com")).thenReturn(Optional.of(dj));
-        when(requests.findById(77L)).thenReturn(Optional.of(pending));
-        when(trackMetadata.findById(VALID_TRACK_ID)).thenReturn(Optional.empty());
-        when(trackCatalog.track("dj@party.com", VALID_TRACK_ID)).thenReturn(resolved);
-        when(requests.save(pending)).thenReturn(pending);
+        when(requests.findByIdForUpdate(77L)).thenReturn(Optional.of(pending));
+        when(requests.transitionStatus(
+                eq(77L), eq(PartyTrackRequestStatus.PENDING), eq(PartyTrackRequestStatus.ACCEPTED), any(Instant.class)))
+                .thenReturn(1);
 
         TrackRequestInfo accepted = service.accept("dj@party.com", 77L);
 
         assertEquals(PartyTrackRequestStatus.ACCEPTED, accepted.status());
         assertNotNull(accepted.moderatedAt());
         assertEquals(296000L, accepted.durationMs());
-        verify(trackMetadata).save(any(TrackMetadata.class));
-        verify(roomService).enqueueApprovedTrack("dj@party.com", 10L, resolved);
-        verify(requests).save(pending);
+
+        InOrder order = inOrder(requests, roomService);
+        order.verify(requests).findByIdForUpdate(77L);
+        order.verify(requests).transitionStatus(
+                eq(77L), eq(PartyTrackRequestStatus.PENDING), eq(PartyTrackRequestStatus.ACCEPTED), any(Instant.class));
+        order.verify(roomService).enqueueApprovedTrack("dj@party.com", 10L, expectedTrack);
+    }
+
+    @Test
+    void concurrentAcceptThatLosesAtomicTransitionDoesNotEnqueueTrack() {
+        User dj = user(1L, "dj@party.com", "DJ Ana");
+        PartyRoom party = activeParty(10L, dj, "PTY-12345");
+        PartyTrackRequest pending = new PartyTrackRequest(
+                party, UUID.randomUUID(), "Carlos", VALID_TRACK_ID,
+                "Evidências", "Chitãozinho & Xororó", "https://img/ev.jpg", 296000L);
+        pending.setId(78L);
+
+        when(users.findByEmail("dj@party.com")).thenReturn(Optional.of(dj));
+        when(requests.findByIdForUpdate(78L)).thenReturn(Optional.of(pending));
+        when(requests.transitionStatus(
+                eq(78L), eq(PartyTrackRequestStatus.PENDING), eq(PartyTrackRequestStatus.ACCEPTED), any(Instant.class)))
+                .thenReturn(0);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.accept("dj@party.com", 78L));
+
+        assertEquals("TRACK_REQUEST_ALREADY_MODERATED", error.getCode());
+        verifyNoInteractions(roomService);
     }
 
     @Test
@@ -170,15 +198,18 @@ class PartyTrackRequestServiceTest {
         pending.setId(88L);
 
         when(users.findByEmail("dj@party.com")).thenReturn(Optional.of(dj));
-        when(requests.findById(88L)).thenReturn(Optional.of(pending));
-        when(requests.save(pending)).thenReturn(pending);
+        when(requests.findByIdForUpdate(88L)).thenReturn(Optional.of(pending));
+        when(requests.transitionStatus(
+                eq(88L), eq(PartyTrackRequestStatus.PENDING), eq(PartyTrackRequestStatus.REJECTED), any(Instant.class)))
+                .thenReturn(1);
 
         TrackRequestInfo rejected = service.reject("dj@party.com", 88L);
 
         assertEquals(PartyTrackRequestStatus.REJECTED, rejected.status());
         assertNotNull(rejected.moderatedAt());
+        verify(requests).transitionStatus(
+                eq(88L), eq(PartyTrackRequestStatus.PENDING), eq(PartyTrackRequestStatus.REJECTED), any(Instant.class));
         verifyNoInteractions(roomService, trackCatalog);
-        verify(requests).save(pending);
     }
 
     @Test
@@ -192,7 +223,7 @@ class PartyTrackRequestServiceTest {
         pending.setId(99L);
 
         when(users.findByEmail("outro@party.com")).thenReturn(Optional.of(intruder));
-        when(requests.findById(99L)).thenReturn(Optional.of(pending));
+        when(requests.findByIdForUpdate(99L)).thenReturn(Optional.of(pending));
 
         BusinessException acceptError = assertThrows(BusinessException.class,
                 () -> service.accept("outro@party.com", 99L));
@@ -202,6 +233,7 @@ class PartyTrackRequestServiceTest {
         assertEquals("UNAUTHORIZED_ACTION", acceptError.getCode());
         assertEquals("UNAUTHORIZED_ACTION", rejectError.getCode());
         assertEquals(PartyTrackRequestStatus.PENDING, pending.getStatus());
+        verify(requests, never()).transitionStatus(any(), any(), any(), any());
         verifyNoInteractions(roomService);
     }
 
@@ -234,12 +266,13 @@ class PartyTrackRequestServiceTest {
         alreadyRejected.reject();
 
         when(users.findByEmail("dj@party.com")).thenReturn(Optional.of(dj));
-        when(requests.findById(101L)).thenReturn(Optional.of(alreadyRejected));
+        when(requests.findByIdForUpdate(101L)).thenReturn(Optional.of(alreadyRejected));
 
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.accept("dj@party.com", 101L));
 
         assertEquals("TRACK_REQUEST_ALREADY_MODERATED", error.getCode());
+        verify(requests, never()).transitionStatus(any(), any(), any(), any());
         verifyNoInteractions(roomService);
     }
 

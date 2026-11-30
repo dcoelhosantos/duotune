@@ -13,15 +13,14 @@ import br.com.duotune.framework.model.ParticipantGroup;
 import br.com.duotune.framework.policy.ParticipantLinkPolicy;
 import br.com.duotune.model.PartyRoom;
 import br.com.duotune.model.PartyTrackRequest;
-import br.com.duotune.model.TrackMetadata;
 import br.com.duotune.model.User;
 import br.com.duotune.model.enums.PartyTrackRequestStatus;
 import br.com.duotune.port.music.TrackCatalog;
 import br.com.duotune.port.music.TrackSearch;
 import br.com.duotune.repository.PartyRoomRepository;
 import br.com.duotune.repository.PartyTrackRequestRepository;
-import br.com.duotune.repository.TrackMetadataRepository;
 import br.com.duotune.repository.UserRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -39,7 +38,6 @@ public class PartyTrackRequestService {
     private final PartyGuestSessionService guestSessions;
     private final TrackSearch trackSearch;
     private final TrackCatalog trackCatalog;
-    private final TrackMetadataRepository trackMetadata;
     private final RoomService roomService;
     private final ParticipantLinkPolicy participantLinks;
 
@@ -50,7 +48,6 @@ public class PartyTrackRequestService {
             PartyGuestSessionService guestSessions,
             TrackSearch trackSearch,
             TrackCatalog trackCatalog,
-            TrackMetadataRepository trackMetadata,
             RoomService roomService,
             ParticipantLinkPolicy participantLinks) {
         this.requests = requests;
@@ -59,7 +56,6 @@ public class PartyTrackRequestService {
         this.guestSessions = guestSessions;
         this.trackSearch = trackSearch;
         this.trackCatalog = trackCatalog;
-        this.trackMetadata = trackMetadata;
         this.roomService = roomService;
         this.participantLinks = participantLinks;
     }
@@ -97,13 +93,6 @@ public class PartyTrackRequestService {
         if (!trackId.matches(SPOTIFY_TRACK_ID_PATTERN)) {
             throw new BusinessException("INVALID_DATA", "Música inválida.");
         }
-        String title = payload.title().trim();
-        String artist = payload.artist().trim();
-        String imageUrl = payload.imageUrl() == null || payload.imageUrl().isBlank()
-                ? null : payload.imageUrl().trim();
-        if (title.isEmpty() || artist.isEmpty()) {
-            throw new BusinessException("INVALID_DATA", "Informe o título e o artista da música.");
-        }
 
         if (requests.existsByPartyRoom_IdAndTrackIdAndStatus(
                 party.getId(), trackId, PartyTrackRequestStatus.PENDING)) {
@@ -111,10 +100,11 @@ public class PartyTrackRequestService {
                     "Essa música já foi sugerida e aguarda aprovação do DJ.");
         }
 
-        Long savedDuration = savedDuration(trackId);
+        TrackCatalog.Track canonicalTrack = trackCatalog.track(party.getDj().getEmail(), trackId);
         PartyTrackRequest created = new PartyTrackRequest(
                 party, session.guestId(), session.displayName(),
-                trackId, title, artist, imageUrl, savedDuration);
+                canonicalTrack.id(), canonicalTrack.title(), canonicalTrack.artist(),
+                canonicalTrack.imageUrl(), canonicalTrack.durationMs());
         return info(requests.save(created));
     }
 
@@ -143,10 +133,16 @@ public class PartyTrackRequestService {
         User dj = user(djEmail);
         PartyTrackRequest request = requirePendingRequestForDj(dj, requestId);
 
-        TrackCatalog.Track track = resolveTrack(djEmail, request);
+        TrackCatalog.Track track = resolveCanonicalTrack(djEmail, request);
+        Instant moderatedAt = Instant.now();
+        int updated = requests.transitionStatus(
+                request.getId(), PartyTrackRequestStatus.PENDING, PartyTrackRequestStatus.ACCEPTED, moderatedAt);
+        if (updated != 1) {
+            throw new BusinessException("TRACK_REQUEST_ALREADY_MODERATED", "Este pedido já foi moderado.");
+        }
+
         roomService.enqueueApprovedTrack(djEmail, request.getPartyRoom().getId(), track);
-        request.accept();
-        return info(requests.save(request));
+        return info(request, track, PartyTrackRequestStatus.ACCEPTED, moderatedAt);
     }
 
     @Transactional
@@ -154,12 +150,17 @@ public class PartyTrackRequestService {
         User dj = user(djEmail);
         PartyTrackRequest request = requirePendingRequestForDj(dj, requestId);
 
-        request.reject();
-        return info(requests.save(request));
+        Instant moderatedAt = Instant.now();
+        int updated = requests.transitionStatus(
+                request.getId(), PartyTrackRequestStatus.PENDING, PartyTrackRequestStatus.REJECTED, moderatedAt);
+        if (updated != 1) {
+            throw new BusinessException("TRACK_REQUEST_ALREADY_MODERATED", "Este pedido já foi moderado.");
+        }
+        return info(request, PartyTrackRequestStatus.REJECTED, moderatedAt);
     }
 
     private PartyTrackRequest requirePendingRequestForDj(User dj, Long requestId) {
-        PartyTrackRequest request = requests.findById(requestId)
+        PartyTrackRequest request = requests.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new BusinessException("TRACK_REQUEST_NOT_FOUND",
                         "Pedido de música não encontrado."));
 
@@ -178,29 +179,16 @@ public class PartyTrackRequestService {
         return request;
     }
 
-    private TrackCatalog.Track resolveTrack(String djEmail, PartyTrackRequest request) {
+    private TrackCatalog.Track resolveCanonicalTrack(String djEmail, PartyTrackRequest request) {
         Long duration = request.getDurationMs();
-        if (duration == null || duration <= 0) {
-            duration = savedDuration(request.getTrackId());
-        }
-        if (duration != null && duration > 0) {
-            request.setDurationMs(duration);
+        if (duration != null && duration > 0
+                && request.getTitle() != null && !request.getTitle().isBlank()
+                && request.getArtist() != null && !request.getArtist().isBlank()) {
             return new TrackCatalog.Track(
                     request.getTrackId(), request.getTitle(), request.getArtist(),
                     request.getImageUrl(), duration);
         }
-
-        TrackCatalog.Track resolved = trackCatalog.track(djEmail, request.getTrackId());
-        trackMetadata.save(new TrackMetadata(resolved.id(), resolved.durationMs()));
-        request.updateTrackMetadata(resolved.title(), resolved.artist(), resolved.imageUrl(), resolved.durationMs());
-        return resolved;
-    }
-
-    private Long savedDuration(String trackId) {
-        return trackMetadata.findById(trackId)
-                .map(TrackMetadata::getDurationMs)
-                .filter(duration -> duration > 0)
-                .orElse(null);
+        return trackCatalog.track(djEmail, request.getTrackId());
     }
 
     private PartyRoom activePartyById(Long partyId) {
@@ -227,6 +215,10 @@ public class PartyTrackRequestService {
     }
 
     private TrackRequestInfo info(PartyTrackRequest request) {
+        return info(request, request.getStatus(), request.getModeratedAt());
+    }
+
+    private TrackRequestInfo info(PartyTrackRequest request, PartyTrackRequestStatus status, Instant moderatedAt) {
         return new TrackRequestInfo(
                 request.getId(),
                 request.getPartyRoom().getId(),
@@ -237,8 +229,25 @@ public class PartyTrackRequestService {
                 request.getArtist(),
                 request.getImageUrl(),
                 request.getDurationMs(),
-                request.getStatus(),
+                status,
                 request.getRequestedAt(),
-                request.getModeratedAt());
+                moderatedAt);
+    }
+
+    private TrackRequestInfo info(PartyTrackRequest request, TrackCatalog.Track track,
+                                  PartyTrackRequestStatus status, Instant moderatedAt) {
+        return new TrackRequestInfo(
+                request.getId(),
+                request.getPartyRoom().getId(),
+                request.getGuestId(),
+                request.getGuestName(),
+                track.id(),
+                track.title(),
+                track.artist(),
+                track.imageUrl(),
+                track.durationMs(),
+                status,
+                request.getRequestedAt(),
+                moderatedAt);
     }
 }
