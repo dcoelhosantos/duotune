@@ -78,6 +78,18 @@ public class RoomService {
         }
     }
 
+    public void closePartyRoom(Long partyId) {
+        Room room = rooms.get(partyId);
+        if (room == null) return;
+        synchronized (room) {
+            if (room.playing) playbackChanged(room, position(room), false);
+            room.version++;
+            rooms.persist(partyId, room, position(room));
+            publisher.publish(partyId, state(partyId, room));
+            rooms.remove(partyId);
+        }
+    }
+
     @Transactional(readOnly = true)
     public State chat(String email, ChatRequest request) {
         User user = user(email);
@@ -144,6 +156,7 @@ public class RoomService {
 
     private State publish(Long id, Room room) {
         room.version++;
+        rooms.persist(id, room, position(room));
         State state = state(id, room);
         publisher.publish(id, state);
         return state;
@@ -304,6 +317,8 @@ public class RoomService {
                     room.queue.remove(0);
                     playbackChanged(room, 0, !room.queue.isEmpty());
                     publish(id, room);
+                } else {
+                    rooms.persistPositionIfDue(id, room, position(room));
                 }
             }
         });
@@ -342,6 +357,7 @@ public class RoomService {
                 if (room.playing && !playbackReady(room)) playbackChanged(room, position(room), false);
             }
             room.version++;
+            rooms.persist(id, room, position(room));
             publisher.publish(id, state(id, room));
         }
     }
