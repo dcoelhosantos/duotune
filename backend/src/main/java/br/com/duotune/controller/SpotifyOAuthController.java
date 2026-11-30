@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,11 +40,12 @@ public class SpotifyOAuthController {
     // O estado é gerado aleatoriamente e armazenado na sessão do usuário.
     @GetMapping("/authorize")
     public ResponseEntity<?> authorize(Principal principal, HttpServletRequest request) {
+        String email = authenticatedEmail(principal);
         byte[] bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);
         String state = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         var session = request.getSession(true);
-        session.setAttribute("spotifyOAuth", new Pending(state, spotify.user(principal.getName()).getId(), Instant.now().plusSeconds(600)));
+        session.setAttribute("spotifyOAuth", new Pending(state, spotify.user(email).getId(), Instant.now().plusSeconds(600)));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("url", spotify.authorizationUrl(state)));
     }
 
@@ -87,31 +89,39 @@ public class SpotifyOAuthController {
     */
     @GetMapping("/status")
     public Map<String, Object> status(Principal principal) {
-        var user = spotify.user(principal.getName());
+        var user = spotify.user(authenticatedEmail(principal));
         return Map.of("connected", user.getSpotifyRefreshToken() != null);
     }
 
     @GetMapping("/token")
     public ResponseEntity<?> token(Principal principal) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(spotify.token(principal.getName(), false));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(spotify.token(authenticatedEmail(principal), false));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(Principal principal) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(spotify.token(principal.getName(), true));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(spotify.token(authenticatedEmail(principal), true));
     }
 
-    // Desconecta somente a integração Spotify; a sessão do DuoTune continua ativa.
+    // Desconecta somente a integração Spotify; a sessão do usuário continua ativa.
     @DeleteMapping("/disconnect")
     public ResponseEntity<Void> disconnect(Principal principal, HttpServletRequest request) {
+        String email = authenticatedEmail(principal);
         var session = request.getSession(false);
         if (session != null) {
             synchronized (session) {
                 session.removeAttribute("spotifyOAuth");
             }
         }
-        spotify.disconnect(principal.getName());
+        spotify.disconnect(email);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    private String authenticatedEmail(Principal principal) {
+        if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
+            throw new InsufficientAuthenticationException("Entre na sua conta para continuar.");
+        }
+        return principal.getName();
     }
 
 
