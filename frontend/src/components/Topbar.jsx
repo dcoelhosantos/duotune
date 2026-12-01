@@ -58,14 +58,6 @@ export default function Topbar() {
     navigate("/entrar");
   };
 
-  const enterOtherPartyAsGuest = () => {
-    setIsDropdownOpen(false);
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("pendingInvite");
-    navigate("/festa/entrar");
-  };
-
   return (
     <>
       <header className="h-20 shrink-0 bg-gray-950 flex items-center justify-between gap-3 px-4 md:px-8 sticky top-0 z-10">
@@ -150,22 +142,13 @@ export default function Topbar() {
                   </>
                 )
               ) : (
-                <>
-                  <Link
-                    to="/sala"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
-                  >
-                    Sala da Festa
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={enterOtherPartyAsGuest}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors cursor-pointer"
-                  >
-                    Entrar como Convidado
-                  </button>
-                </>
+                <Link
+                  to="/festa/entrar"
+                  onClick={() => setIsDropdownOpen(false)}
+                  className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                >
+                  Entrar como Convidado
+                </Link>
               )}
 
               <div className="border-t border-gray-800 my-1"></div>

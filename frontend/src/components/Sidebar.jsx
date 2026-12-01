@@ -5,7 +5,6 @@ import {
   FiLayers,
   FiImage,
   FiGift,
-  FiRadio,
 } from "react-icons/fi";
 import { Link, NavLink } from "react-router-dom";
 import { useFrameworkInstance } from "../framework/instance";
@@ -33,11 +32,6 @@ export default function Sidebar() {
             <span className="text-fuchsia-500">{brand.suffix}</span>
           </span>
         </div>
-        {isPartyTune && (
-          <span className="hidden md:inline-flex mt-2 items-center gap-1.5 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-fuchsia-300">
-            <FiRadio size={12} /> Painel da Festa
-          </span>
-        )}
       </div>
 
       <nav className="space-y-4 flex-1">

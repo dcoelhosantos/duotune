@@ -161,13 +161,6 @@ export default function Home() {
     };
   }, [features.sharedPartnerPlaylists, hasDuo]);
 
-  const handleEnterOtherPartyAsGuest = () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("pendingInvite");
-    navigate("/festa/entrar");
-  };
-
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
       {isPartyTune && (
@@ -200,13 +193,12 @@ export default function Home() {
                 >
                   <FiHeadphones size={18} /> Abrir Sala da Festa
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleEnterOtherPartyAsGuest}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
+                <Link
+                  to="/festa/entrar"
+                  className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
                 >
-                  <FiUsers size={18} /> Entrar em Outra Festa como Convidado
-                </button>
+                  <FiUsers size={18} /> Entrar em outra festa como Convidado
+                </Link>
               </div>
             </div>
           </div>

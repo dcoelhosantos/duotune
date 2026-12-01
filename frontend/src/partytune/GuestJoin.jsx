@@ -77,21 +77,24 @@ export default function GuestJoin() {
     }
   }
 
+  const isDjLoggedIn = Boolean(localStorage.getItem("accessToken"));
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-950 px-5 py-10 text-white">
       <section
         className={`w-full ${guest ? "max-w-3xl" : "max-w-md"} rounded-2xl border border-gray-800 bg-gray-900 p-7 shadow-xl transition-all`}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
+          <Link
+            to={isDjLoggedIn ? "/" : "/entrar"}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400 transition hover:text-fuchsia-300"
+          >
+            <FiArrowLeft size={14} />{" "}
+            {isDjLoggedIn ? "Voltar para área do DJ" : "Voltar para login de DJ"}
+          </Link>
           <p className="text-sm font-semibold uppercase tracking-widest text-fuchsia-400">
             PartyTune
           </p>
-          <Link
-            to="/entrar"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400 transition hover:text-fuchsia-300"
-          >
-            <FiArrowLeft size={14} /> Voltar para login de DJ
-          </Link>
         </div>
 
         {isCheckingSession ? (
@@ -251,18 +254,6 @@ export default function GuestJoin() {
                 {isLoading ? "Entrando..." : "Entrar na festa"}
               </button>
             </form>
-
-            <div className="mt-6 border-t border-gray-800 pt-4 text-center">
-              <p className="text-xs text-gray-400">
-                Você é o DJ do evento?{" "}
-                <Link
-                  to="/entrar"
-                  className="font-semibold text-fuchsia-400 hover:text-fuchsia-300"
-                >
-                  Entrar na conta de DJ
-                </Link>
-              </p>
-            </div>
           </>
         )}
       </section>
