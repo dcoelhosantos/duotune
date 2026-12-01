@@ -4,8 +4,10 @@ import { FiPause, FiPlay, FiPlus, FiSearch, FiGift } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
 import AddToPlaylistModal from "../components/AddToPlaylistModal";
 import DedicateTrackModal from "../components/DedicateTrackModal";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Search() {
+  const { features } = useFrameworkInstance();
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q");
   const [searchResult, setSearchResult] = useState(null);
@@ -130,15 +132,16 @@ export default function Search() {
                   </button>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    {/* 👇 2. NOVO BOTÃO: Dedicar ao Duo */}
-                    <button
-                      type="button"
-                      title="Dedicar ao Duo"
-                      onClick={() => setTrackToDedicate(track)}
-                      className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-fuchsia-400 transition-colors focus-visible:outline-2 focus-visible:outline-fuchsia-500 cursor-pointer"
-                    >
-                      <FiGift size={18} />
-                    </button>
+                    {features.trackDedication && (
+                      <button
+                        type="button"
+                        title="Dedicar ao Duo"
+                        onClick={() => setTrackToDedicate(track)}
+                        className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-fuchsia-400 transition-colors focus-visible:outline-2 focus-visible:outline-fuchsia-500 cursor-pointer"
+                      >
+                        <FiGift size={18} />
+                      </button>
+                    )}
 
                     <button
                       type="button"

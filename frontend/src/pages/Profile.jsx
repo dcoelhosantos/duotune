@@ -5,8 +5,10 @@ import { useSearchParams } from "react-router-dom";
 import { profileApi } from "../profile/api";
 import { spotifyApi } from "../spotify/api";
 import { useSpotify } from "../spotify/SpotifyContext";
+import { useFrameworkInstance } from "../framework/instance";
 
 export default function Profile() {
+  const { brand, isPartyTune } = useFrameworkInstance();
   const { connected, loading } = useSpotify();
   const [params] = useSearchParams();
   const [user, setUser] = useState(() =>
@@ -23,7 +25,7 @@ export default function Profile() {
   const fileRef = useRef(null);
   const messages = {
     connected: "Conta Spotify conectada!",
-    disconnected: "Conta Spotify desconectada do DuoTune.",
+    disconnected: `Conta Spotify desconectada do ${brand.name}.`,
     denied: "Você cancelou a conexão com o Spotify.",
     invalid_state: "A autorização expirou. Tente conectar novamente.",
     error: "Não foi possível concluir a conexão com o Spotify.",
@@ -150,8 +152,8 @@ export default function Profile() {
               </h2>
               <p className="text-sm text-gray-400 mt-1">
                 {user.createdAt
-                  ? `No DuoTune desde ${new Date(user.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
-                  : "Música é melhor em dupla."}
+                  ? `No ${brand.name} desde ${new Date(user.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
+                  : brand.tagline}
               </p>
             </div>
           </div>
@@ -213,7 +215,7 @@ export default function Profile() {
             <FiUser className="text-fuchsia-400" /> Informações pessoais
           </h2>
           <p className="text-sm text-gray-400 mt-2 mb-6">
-            Como você aparece no DuoTune.
+            Como você aparece no {brand.name}.
           </p>
           <form
             onSubmit={(event) => {
@@ -284,8 +286,9 @@ export default function Profile() {
             Sua trilha sonora, aqui.
           </h3>
           <p className="text-sm leading-relaxed text-gray-400 mt-3">
-            Conecte sua conta para ouvir músicas completas e controlar a
-            reprodução sem sair do DuoTune.
+            {isPartyTune
+              ? "Conecte sua conta de DJ para tocar músicas completas e comandar a reprodução oficial na sala da festa."
+              : `Conecte sua conta para ouvir músicas completas e controlar a reprodução sem sair do ${brand.name}.`}
           </p>
           <p className="flex items-center gap-2 text-sm text-gray-300 mt-5">
             <FiMusic className="text-green-400" /> Reprodução disponível com
