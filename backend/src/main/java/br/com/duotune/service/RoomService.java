@@ -102,6 +102,31 @@ public class RoomService {
         }
     }
 
+    public State enqueueApprovedTrack(String email, Long expectedGroupId, TrackCatalog.Track track) {
+        User user = user(email);
+        ParticipantGroup group = group(user);
+        if (!Objects.equals(group.id(), expectedGroupId)) {
+            throw new ApplicationException(ErrorType.CONFLICT, participantLinks.groupChangedMessage());
+        }
+        Room room = rooms.getOrCreate(group);
+        synchronized (room) {
+            requireQueueControl(group, user.getId());
+            if (room.queue.size() >= 99) {
+                throw new ApplicationException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
+            }
+            room.queue.add(new QueueEntry(UUID.randomUUID().toString(), track, user.getId()));
+            if (room.queue.size() == 1) playbackChanged(room, 0, false);
+            return publish(group.id(), room);
+        }
+    }
+
+    public State roomStateForParty(ParticipantGroup group) {
+        Room room = rooms.getOrCreate(group);
+        synchronized (room) {
+            return state(group.id(), room);
+        }
+    }
+
     @Transactional(readOnly = true)
     public State chat(String email, ChatRequest request) {
         User user = user(email);
