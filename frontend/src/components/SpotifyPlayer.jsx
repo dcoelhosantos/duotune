@@ -12,10 +12,12 @@ import {
 } from "react-icons/fi";
 import SpotifyProgress from "./SpotifyProgress";
 import { Link } from "react-router-dom";
+import { useFrameworkInstance } from "../framework/instance";
 import { useSpotify } from "../spotify/SpotifyContext";
 import { useRoom } from "../room/RoomContext";
 
 export default function SpotifyPlayer() {
+  const { isPartyTune } = useFrameworkInstance();
   const {
     joined,
     status: roomStatus,
@@ -109,17 +111,23 @@ export default function SpotifyPlayer() {
                 : "● Sala sem conexão — abrir sala"}
           </Link>
           <span className="text-gray-400">
-            {bothReady
-              ? "Reprodução compartilhada"
-              : "Aguardando os dois players"}
+            {isPartyTune
+              ? bothReady
+                ? "Player do DJ pronto"
+                : "Aguardando player do DJ"
+              : bothReady
+                ? "Reprodução compartilhada"
+                : "Aguardando os dois players"}
           </span>
-          <button
-            type="button"
-            onClick={leave}
-            className="cursor-pointer text-red-400 hover:text-red-300 focus-visible:outline focus-visible:outline-red-400"
-          >
-            Sair da sala
-          </button>
+          {!isPartyTune && (
+            <button
+              type="button"
+              onClick={leave}
+              className="cursor-pointer text-red-400 hover:text-red-300 focus-visible:outline focus-visible:outline-red-400"
+            >
+              Sair da sala
+            </button>
+          )}
         </div>
       )}
       {!joined && (
@@ -150,15 +158,30 @@ export default function SpotifyPlayer() {
       )}
       {joined && roomNotice && (
         <p role="status" className="mb-3 text-sm text-amber-200">
-          Você está na sala musical. Adicione músicas à fila ou saia da sala
-          para ouvir individualmente.{" "}
-          <button
-            type="button"
-            onClick={leave}
-            className="cursor-pointer text-red-400 underline hover:text-red-300"
-          >
-            Sair da sala
-          </button>
+          {isPartyTune ? (
+            <>
+              Você está comandando a sala da festa. Adicione músicas à fila ou
+              encerre a festa para ouvir individualmente.{" "}
+              <Link
+                to="/sala"
+                className="text-fuchsia-300 underline hover:text-fuchsia-200"
+              >
+                Abrir sala
+              </Link>
+            </>
+          ) : (
+            <>
+              Você está na sala musical. Adicione músicas à fila ou saia da sala
+              para ouvir individualmente.{" "}
+              <button
+                type="button"
+                onClick={leave}
+                className="cursor-pointer text-red-400 underline hover:text-red-300"
+              >
+                Sair da sala
+              </button>
+            </>
+          )}
         </p>
       )}
       {error && (

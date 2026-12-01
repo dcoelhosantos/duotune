@@ -81,6 +81,11 @@ public class PartyRoom {
         queueItems.addAll(items);
     }
 
+    public void appendQueueItem(PartyRoomQueueItem item) {
+        item.setPartyRoom(this);
+        queueItems.add(item);
+    }
+
     public void setPlaybackState(boolean playing, long positionMs, long updatedAtMs,
                                  long playbackRevision) {
         this.playing = playing;

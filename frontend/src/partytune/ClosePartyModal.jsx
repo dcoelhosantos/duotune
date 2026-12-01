@@ -114,8 +114,7 @@ export default function ClosePartyModal({
           ) : (
             <div className="rounded-xl border border-gray-800 bg-gray-900/70 p-4 text-xs leading-relaxed text-gray-300">
               Nenhuma música chegou a ser reproduzida nesta festa. Ela será
-              encerrada normalmente sem criar uma playlist vazia na sua
-              Biblioteca.
+              encerrada normalmente sem criar uma playlist na sua Biblioteca.
             </div>
           )}
 

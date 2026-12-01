@@ -88,6 +88,7 @@ export default function MusicRoom() {
     joined,
     join,
     leave,
+    prepareAudio,
     send,
     track,
     audioReady,
@@ -153,13 +154,16 @@ export default function MusicRoom() {
 
   async function handleStartParty() {
     if (partyBusy) return;
+    prepareAudio();
     setPartyBusy(true);
     setPartyError("");
     setClosedSummary(null);
     try {
       const created = await createParty();
       setActiveParty(created);
-      window.dispatchEvent(new Event("party-updated"));
+      window.dispatchEvent(
+        new CustomEvent("party-updated", { detail: { autoJoin: true } }),
+      );
     } catch (err) {
       setPartyError(err.message);
     } finally {
@@ -186,10 +190,13 @@ export default function MusicRoom() {
     setCloseError("");
     try {
       const result = await closeParty(playlistName);
+      leave();
       setShowCloseModal(false);
       setActiveParty(null);
       setClosedSummary(result);
-      window.dispatchEvent(new Event("party-updated"));
+      window.dispatchEvent(
+        new CustomEvent("party-updated", { detail: { autoJoin: false } }),
+      );
     } catch (err) {
       setCloseError(err.message);
     } finally {
@@ -261,28 +268,38 @@ export default function MusicRoom() {
             />
             {statusLabel}
           </span>
-          {joined ? (
-            <button
-              onClick={leave}
-              className="inline-flex cursor-pointer transition-colors items-center gap-2 rounded-xl border border-gray-700 px-4 py-2.5 text-sm text-gray-300 hover:border-gray-500 hover:text-white"
-            >
-              <FiLogOut /> Sair da sala
-            </button>
-          ) : (
-            status !== "unpaired" && (
+          {!isPartyTune &&
+            (joined ? (
               <button
-                onClick={join}
-                disabled={connecting}
-                className="inline-flex cursor-pointer transition-colors items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold hover:bg-fuchsia-500 disabled:cursor-wait disabled:opacity-50"
+                onClick={leave}
+                className="inline-flex cursor-pointer transition-colors items-center gap-2 rounded-xl border border-gray-700 px-4 py-2.5 text-sm text-gray-300 hover:border-gray-500 hover:text-white"
               >
-                {status === "error" ? <FiRefreshCw /> : <FiHeadphones />}
-                {connecting
-                  ? "Aguarde..."
-                  : status === "error"
-                    ? "Tentar novamente"
-                    : "Entrar na sala"}
+                <FiLogOut /> Sair da sala
               </button>
-            )
+            ) : (
+              status !== "unpaired" && (
+                <button
+                  onClick={join}
+                  disabled={connecting}
+                  className="inline-flex cursor-pointer transition-colors items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold hover:bg-fuchsia-500 disabled:cursor-wait disabled:opacity-50"
+                >
+                  {status === "error" ? <FiRefreshCw /> : <FiHeadphones />}
+                  {connecting
+                    ? "Aguarde..."
+                    : status === "error"
+                      ? "Tentar novamente"
+                      : "Entrar na sala"}
+                </button>
+              )
+            ))}
+          {isPartyTune && activeParty && status === "error" && (
+            <button
+              type="button"
+              onClick={join}
+              className="inline-flex cursor-pointer transition-colors items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold hover:bg-fuchsia-500"
+            >
+              <FiRefreshCw /> Reconectar
+            </button>
           )}
           {isPartyTune &&
             (activeParty ? (
@@ -344,7 +361,7 @@ export default function MusicRoom() {
               ) : (
                 <p className="mt-1 text-sm text-gray-300">
                   Nenhuma música chegou a ser reproduzida durante a festa, então
-                  nenhuma playlist vazia foi criada.
+                  nenhuma playlist foi criada.
                 </p>
               )}
             </div>
@@ -526,18 +543,25 @@ export default function MusicRoom() {
                   ? "Sua sala da festa está aberta. Gerencie a fila e acompanhe a interação ao vivo."
                   : "Sua sala está aberta. Use o chat para trocar ideias e combinar a próxima música."
                 : isPartyTune
-                  ? "Conecte-se à cabine da festa para comandar a fila e a reprodução."
+                  ? activeParty
+                    ? connecting
+                      ? "Conectando à cabine da festa para liberar a fila e o player..."
+                      : "A conexão com a cabine foi interrompida. Reconecte para continuar comandando a festa."
+                    : "Inicie a festa para abrir a cabine, gerar o código dos convidados e comandar a fila."
                   : "Entre na sala e encontre seu Duo em um espaço só de vocês."}
             </p>
-            {!active && !connecting && status !== "unpaired" && (
-              <button
-                onClick={join}
-                className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 transition hover:bg-purple-100"
-              >
-                <FiHeadphones />{" "}
-                {isPartyTune ? "Conectar à cabine" : "Vamos nos conectar"}
-              </button>
-            )}
+            {!active &&
+              !connecting &&
+              status !== "unpaired" &&
+              (!isPartyTune || (activeParty && status === "error")) && (
+                <button
+                  onClick={join}
+                  className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 transition hover:bg-purple-100"
+                >
+                  <FiHeadphones />{" "}
+                  {isPartyTune ? "Reconectar à cabine" : "Vamos nos conectar"}
+                </button>
+              )}
             {active && (
               <p className="mt-6 inline-flex items-center gap-2 text-sm text-fuchsia-300">
                 <FiWifi />

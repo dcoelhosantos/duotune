@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { FiList, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
+import { useFrameworkInstance } from "../framework/instance";
 import { spotifyApi } from "../spotify/api";
 import RoomPlaylists from "./RoomPlaylists";
 import { useRoom } from "./RoomContext";
 
 export default function RoomQueue() {
+  const { isPartyTune } = useFrameworkInstance();
   const { snapshot, status, addTrack, removeTrack, playbackBusy } = useRoom();
   const [showPlaylists, setShowPlaylists] = useState(false);
   const [query, setQuery] = useState("");
@@ -100,7 +102,9 @@ export default function RoomQueue() {
       </ol>
       {!snapshot?.queue?.length && (
         <p className="mt-5 text-sm text-gray-400">
-          A fila está vazia. Busque uma música e adicione para vocês.
+          {isPartyTune
+            ? "A fila está vazia. Busque uma música e adicione à festa."
+            : "A fila está vazia. Busque uma música e adicione para vocês."}
         </p>
       )}
       <button
@@ -181,7 +185,9 @@ export default function RoomQueue() {
       </div>
       {!active && (
         <p className="mt-3 text-xs text-gray-500">
-          Entre na sala para adicionar ou remover músicas.
+          {isPartyTune
+            ? "Inicie a festa para adicionar ou remover músicas."
+            : "Entre na sala para adicionar ou remover músicas."}
         </p>
       )}
     </section>

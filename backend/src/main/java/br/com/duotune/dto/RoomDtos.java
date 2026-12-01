@@ -14,7 +14,13 @@ public final class RoomDtos {
     public record ReadyUser(Long userId, String clientId) {}
     public record Playback(long revision, boolean playing, long positionMs, long updatedAt) {}
     public record State(Long duoId, long version, List<Long> onlineUserIds, List<ChatMessage> messages,
-                        List<QueueEntry> queue, Playback playback, List<ReadyUser> readyUsers, long serverTime) {}
+                        List<QueueEntry> queue, Playback playback, List<ReadyUser> readyUsers, long serverTime,
+                        List<Member> members) {
+        public State(Long duoId, long version, List<Long> onlineUserIds, List<ChatMessage> messages,
+                     List<QueueEntry> queue, Playback playback, List<ReadyUser> readyUsers, long serverTime) {
+            this(duoId, version, onlineUserIds, messages, queue, playback, readyUsers, serverTime, null);
+        }
+    }
     public record AddTrackRequest(String trackId) {}
     public record AddPlaylistRequest(List<String> trackIds) {}
     public record PlaybackRequest(String action, Long positionMs, long revision) {}

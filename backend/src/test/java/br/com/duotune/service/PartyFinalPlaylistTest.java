@@ -1,11 +1,14 @@
 package br.com.duotune.service;
 
+import br.com.duotune.dto.PartyGuestDtos.JoinRequest;
+import br.com.duotune.dto.PartyGuestDtos.SessionResponse;
 import br.com.duotune.dto.PartyRoomDtos.CloseRoomRequest;
 import br.com.duotune.dto.PartyRoomDtos.CloseRoomResponse;
 import br.com.duotune.dto.RoomDtos.AddTrackRequest;
 import br.com.duotune.dto.RoomDtos.PlaybackRequest;
 import br.com.duotune.dto.RoomDtos.ReadyRequest;
 import br.com.duotune.dto.RoomDtos.State;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.framework.model.ExperienceRecordType;
 import br.com.duotune.framework.model.GroupParticipant;
 import br.com.duotune.framework.model.ParticipantGroup;
@@ -236,6 +239,127 @@ class PartyFinalPlaylistTest {
         assertNull(response.finalPlaylist());
         assertNull(response.party().finalPlaylistId());
         verifyNoInteractions(playlists, playlistTracks);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void participantChangeEventPublishesUpdatedMembersImmediatelyAndReadinessRenewalSkipsExtraPersist() {
+        ParticipantLinkPolicy linkPolicy = mock(ParticipantLinkPolicy.class);
+        RoomPublisher publisher = mock(RoomPublisher.class);
+        RoomSessionAccess access = mock(RoomSessionAccess.class);
+        TrackCatalog catalog = mock(TrackCatalog.class);
+        RoomPlaylistService roomPlaylists = mock(RoomPlaylistService.class);
+        RoomStatePersistence persistence = mock(RoomStatePersistence.class);
+        when(persistence.load(77L)).thenReturn(Optional.empty());
+
+        ObjectProvider<RoomStatePersistence> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(persistence);
+        RoomStore store = new RoomStore(provider);
+        RoomService realRoomService = new RoomService(
+                users, linkPolicy, new PartyTuneMusicRoomPolicy(), publisher, access, catalog, roomPlaylists, store);
+
+        ParticipantGroup initialGroup = new ParticipantGroup(77L, List.of(
+                new GroupParticipant(1L, "DJ Joadson", null, ParticipantRole.HOST)));
+        ParticipantGroup withGuest = new ParticipantGroup(77L, List.of(
+                new GroupParticipant(1L, "DJ Joadson", null, ParticipantRole.HOST),
+                new GroupParticipant(null, "Convidado VIP", null, ParticipantRole.GUEST)));
+
+        when(linkPolicy.findActiveGroupFor(1L)).thenReturn(Optional.of(initialGroup));
+        when(publisher.isRoomDestination(77L, "/topic/duos/77/room")).thenReturn(true);
+        when(access.isSessionActive("dj-session")).thenReturn(true);
+        when(access.isClientActive(1L, CLIENT_ID)).thenReturn(true);
+
+        realRoomService.subscribe(DJ_EMAIL, "/topic/duos/77/room", "dj-session", "sub-1");
+        realRoomService.readiness(DJ_EMAIL, new ReadyRequest(CLIENT_ID, true));
+        verify(persistence, times(1)).save(eq(77L), any());
+
+        // Renovação de lease do mesmo clientId não deve acionar persistência extra.
+        realRoomService.readiness(DJ_EMAIL, new ReadyRequest(CLIENT_ID, true));
+        verify(persistence, times(1)).save(eq(77L), any());
+
+        // Quando um convidado entra, o RoomService publica os membros atualizados imediatamente.
+        when(linkPolicy.findActiveGroupFor(1L)).thenReturn(Optional.of(withGuest));
+        clearInvocations(publisher);
+        realRoomService.onPartyParticipantsChanged(new PartyParticipantsChangedEvent(77L));
+
+        ArgumentCaptor<State> stateCaptor = ArgumentCaptor.forClass(State.class);
+        verify(publisher).publish(eq(77L), stateCaptor.capture());
+        assertEquals(2, stateCaptor.getValue().members().size());
+        assertEquals("Convidado VIP", stateCaptor.getValue().members().get(1).name());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void advancePlaybackMovesToNextTrackEvenWhenTrackFinishesRightBeforePause() {
+        ParticipantLinkPolicy linkPolicy = mock(ParticipantLinkPolicy.class);
+        RoomPublisher publisher = mock(RoomPublisher.class);
+        RoomSessionAccess access = mock(RoomSessionAccess.class);
+        TrackCatalog catalog = mock(TrackCatalog.class);
+        RoomPlaylistService roomPlaylists = mock(RoomPlaylistService.class);
+
+        ObjectProvider<RoomStatePersistence> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(null);
+        RoomStore store = new RoomStore(provider);
+        RoomService realRoomService = new RoomService(
+                users, linkPolicy, new PartyTuneMusicRoomPolicy(), publisher, access, catalog, roomPlaylists, store);
+
+        ParticipantGroup group = new ParticipantGroup(77L, List.of(
+                new GroupParticipant(1L, "DJ Joadson", null, ParticipantRole.HOST)));
+        when(linkPolicy.findActiveGroupFor(1L)).thenReturn(Optional.of(group));
+        when(publisher.isRoomDestination(77L, "/topic/duos/77/room")).thenReturn(true);
+        when(access.isSessionActive("dj-session")).thenReturn(true);
+        when(access.isClientActive(1L, CLIENT_ID)).thenReturn(true);
+
+        TrackCatalog.Track shortTrack = new TrackCatalog.Track(TRACK_1, "Short", "Artist A", null, 1L);
+        TrackCatalog.Track nextTrack = new TrackCatalog.Track(TRACK_2, "Next", "Artist B", null, 200000L);
+        when(catalog.track(DJ_EMAIL, TRACK_1)).thenReturn(shortTrack);
+        when(catalog.track(DJ_EMAIL, TRACK_2)).thenReturn(nextTrack);
+
+        realRoomService.subscribe(DJ_EMAIL, "/topic/duos/77/room", "dj-session", "sub-1");
+        realRoomService.readiness(DJ_EMAIL, new ReadyRequest(CLIENT_ID, true));
+        realRoomService.addTrack(DJ_EMAIL, new AddTrackRequest(TRACK_1));
+        State queued = realRoomService.addTrack(DJ_EMAIL, new AddTrackRequest(TRACK_2));
+        realRoomService.playback(DJ_EMAIL, new PlaybackRequest("PLAY", null, queued.playback().revision()));
+
+        // Garante que a faixa de 1ms já atingiu durationMs antes do avanço automático.
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        realRoomService.advancePlayback();
+
+        State afterAdvance = realRoomService.roomStateForParty(group);
+        assertEquals(1, afterAdvance.queue().size());
+        assertEquals(TRACK_2, afterAdvance.queue().get(0).track().id());
+        assertTrue(afterAdvance.playback().playing());
+        assertEquals(0L, afterAdvance.playback().positionMs());
+    }
+
+    @Test
+    void guestJoinEnforcesConfiguredMaxGuestsPerPartyAndFreesSlotWhenGuestLeaves() {
+        when(parties.findByJoinCodeIgnoreCaseAndActiveTrue("PTY-9K2M4")).thenReturn(Optional.of(party));
+        PartyGuestSessionService service = new PartyGuestSessionService(parties);
+        assertEquals(32, service.maxGuestsPerParty());
+
+        SessionResponse firstGuest = null;
+        for (int index = 1; index <= 32; index++) {
+            SessionResponse response = service.join(new JoinRequest("PTY-9K2M4", "Convidado " + index));
+            if (index == 1) firstGuest = response;
+        }
+        assertEquals(32, service.participantsForParty(party.getId()).size());
+
+        BusinessException full = assertThrows(BusinessException.class,
+                () -> service.join(new JoinRequest("PTY-9K2M4", "Convidado 33")));
+        assertEquals("PARTY_FULL", full.getCode());
+        assertTrue(full.getMessage().contains("32"));
+
+        service.leave(firstGuest.accessToken());
+        assertEquals(31, service.participantsForParty(party.getId()).size());
+
+        SessionResponse replacement = service.join(new JoinRequest("PTY-9K2M4", "Convidado 33"));
+        assertNotNull(replacement.accessToken());
+        assertEquals(32, service.participantsForParty(party.getId()).size());
     }
 
     private PartyRoomService createService(ExperienceRecordingPolicy policy) {

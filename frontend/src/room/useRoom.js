@@ -11,7 +11,7 @@ function storedDuoId() {
   }
 }
 
-export function useRoomConnection() {
+export function useRoomConnection(autoJoin = false) {
   const [clientId] = useState(() => crypto.randomUUID());
   const [info, setInfo] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
@@ -22,20 +22,29 @@ export function useRoomConnection() {
   const clientRef = useRef(null);
   const sendRef = useRef(null);
   const endedRef = useRef(false);
+  const autoJoinRef = useRef(autoJoin);
+
+  useEffect(() => {
+    autoJoinRef.current = autoJoin;
+  }, [autoJoin]);
 
   useEffect(() => {
     let previousDuoId = storedDuoId();
-    function resetRoomSession() {
+    function resetRoomSession(event) {
       // uma sessão STOMP armazena em cache o grupo ativo no momento do CONNECT.
       // nunca o reutilizar para um novo vínculo ou uma nova festa.
+      const nextWanted =
+        typeof event?.detail?.autoJoin === "boolean"
+          ? event.detail.autoJoin
+          : autoJoinRef.current;
       void clientRef.current?.deactivate();
       clientRef.current = null;
       endedRef.current = false;
-      setWanted(false);
+      setWanted(nextWanted);
       setInfo(null);
       setSnapshot(null);
       setError("");
-      setStatus("loading");
+      setStatus(nextWanted ? "connecting" : "loading");
       setAttempt((value) => value + 1);
     }
     function updateDuo() {
@@ -118,6 +127,11 @@ export function useRoomConnection() {
         setSnapshot(current.state);
         setError("");
         if (!wanted) {
+          if (autoJoin) {
+            setStatus("connecting");
+            setWanted(true);
+            return;
+          }
           setStatus("idle");
           return;
         }
@@ -168,8 +182,16 @@ export function useRoomConnection() {
                   state.duoId === current.duoId &&
                   Array.isArray(state.messages) &&
                   Array.isArray(state.onlineUserIds)
-                )
+                ) {
                   apply(state);
+                  if (Array.isArray(state.members)) {
+                    setInfo((previous) =>
+                      previous && previous.duoId === state.duoId
+                        ? { ...previous, members: state.members }
+                        : previous,
+                    );
+                  }
+                }
               } catch {
                 setError(
                   "Não foi possível atualizar a sala. Reconecte para continuar.",
@@ -236,7 +258,7 @@ export function useRoomConnection() {
       void client?.deactivate();
       clientRef.current = null;
     };
-  }, [wanted, attempt, clientId]);
+  }, [wanted, attempt, clientId, autoJoin]);
 
   // Consultar presença não assina o canal nem coloca este usuário na sala.
   useEffect(() => {
