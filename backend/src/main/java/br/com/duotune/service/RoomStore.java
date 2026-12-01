@@ -3,6 +3,7 @@ package br.com.duotune.service;
 import br.com.duotune.dto.RoomDtos.ChatMessage;
 import br.com.duotune.dto.RoomDtos.QueueEntry;
 import br.com.duotune.framework.model.ParticipantGroup;
+import br.com.duotune.port.music.TrackCatalog;
 import br.com.duotune.port.room.RoomStatePersistence;
 import java.time.Instant;
 import java.util.*;
@@ -25,10 +26,19 @@ public class RoomStore {
         long updatedAt = System.currentTimeMillis();
         long lastPersistedAt;
         final List<QueueEntry> queue = new ArrayList<>();
+        final List<TrackCatalog.Track> playedTracks = new ArrayList<>();
+        final Set<String> playedTrackIds = new HashSet<>();
         final Map<Long, ReadyLease> ready = new HashMap<>();
         final Map<String, Connection> connections = new HashMap<>();
         final Deque<ChatMessage> messages = new ArrayDeque<>();
         final Map<Long, Instant> lastMessageAt = new HashMap<>();
+
+        void recordPlayedTrack(TrackCatalog.Track track) {
+            if (track == null || track.id() == null || track.id().isBlank()) return;
+            if (playedTrackIds.add(track.id())) {
+                playedTracks.add(track);
+            }
+        }
     }
 
     private final Map<Long, Room> rooms = new ConcurrentHashMap<>();
@@ -52,6 +62,7 @@ public class RoomStore {
 
         persistence.load(group.id()).ifPresent(saved -> {
             room.queue.addAll(saved.queue());
+            saved.playedTracks().forEach(room::recordPlayedTrack);
             room.playbackRevision = saved.playbackRevision();
             room.playing = false;
             room.positionMs = saved.positionMs();
@@ -68,8 +79,8 @@ public class RoomStore {
         room.updatedAt = now;
         room.lastPersistedAt = now;
         persistence.save(id, new RoomStatePersistence.Snapshot(
-                List.copyOf(room.queue), room.playbackRevision,
-                room.playing, room.positionMs, room.updatedAt));
+                List.copyOf(room.queue), List.copyOf(room.playedTracks),
+                room.playbackRevision, room.playing, room.positionMs, room.updatedAt));
     }
 
     void persistPositionIfDue(Long id, Room room, long positionMs) {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFrameworkInstance } from "../framework/instance";
 import { useSpotify } from "../spotify/SpotifyContext";
 import { roomApi } from "./api";
 
 export function useRoomPlayback(room) {
+  const { isPartyTune } = useFrameworkInstance();
   const { info, snapshot, status, joined, updateSnapshot, clientId } = room;
   const {
     deviceId,
@@ -23,7 +25,8 @@ export function useRoomPlayback(room) {
     (user) => user.userId === info?.currentUserId && user.clientId === clientId,
   );
   const bothReady =
-    status === "connected" && snapshot?.readyUsers?.length === 2;
+    status === "connected" &&
+    (isPartyTune ? ready : snapshot?.readyUsers?.length === 2);
   const track = snapshot?.queue?.[0]?.track;
   const present = !!snapshot?.onlineUserIds?.includes(info?.currentUserId);
 

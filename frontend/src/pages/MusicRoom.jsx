@@ -3,18 +3,30 @@ import DuoPageHeading from "../components/DuoPageHeading";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  FiArrowRight,
   FiCheck,
+  FiCopy,
+  FiDisc,
   FiHeadphones,
   FiInbox,
   FiLock,
   FiLogOut,
   FiMessageCircle,
   FiMusic,
+  FiPlayCircle,
+  FiPower,
   FiRefreshCw,
   FiSend,
   FiWifi,
+  FiX,
 } from "react-icons/fi";
 import { useFrameworkInstance } from "../framework/instance";
+import ClosePartyModal from "../partytune/ClosePartyModal";
+import {
+  closeParty,
+  createParty,
+  getActiveParty,
+} from "../partytune/partyApi";
 import RoomQueue from "../room/RoomQueue";
 import { useRoom } from "../room/RoomContext";
 import { useSpotify } from "../spotify/SpotifyContext";
@@ -88,6 +100,14 @@ export default function MusicRoom() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [hasUnread, setHasUnread] = useState(false);
+  const [activeParty, setActiveParty] = useState(null);
+  const [partyLoading, setPartyLoading] = useState(false);
+  const [partyBusy, setPartyBusy] = useState(false);
+  const [partyError, setPartyError] = useState("");
+  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [closeError, setCloseError] = useState("");
+  const [closedSummary, setClosedSummary] = useState(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const retryMessage = useRef(null);
   const chatRef = useRef(null);
   const inputRef = useRef(null);
@@ -103,6 +123,89 @@ export default function MusicRoom() {
         ? "Cabine em espera"
         : "Duo não formado"
       : labels[status];
+
+  const playbackRevision = snapshot?.playback?.revision;
+
+  useEffect(() => {
+    if (!isPartyTune) return;
+    let mounted = true;
+    const controller = new AbortController();
+    getActiveParty(controller.signal)
+      .then((party) => {
+        if (mounted) {
+          setActiveParty(party);
+          setPartyError("");
+        }
+      })
+      .catch((err) => {
+        if (mounted && err.name !== "AbortError") {
+          setPartyError(err.message);
+        }
+      })
+      .finally(() => {
+        if (mounted) setPartyLoading(false);
+      });
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, [isPartyTune, playbackRevision]);
+
+  async function handleStartParty() {
+    if (partyBusy) return;
+    setPartyBusy(true);
+    setPartyError("");
+    setClosedSummary(null);
+    try {
+      const created = await createParty();
+      setActiveParty(created);
+      window.dispatchEvent(new Event("party-updated"));
+    } catch (err) {
+      setPartyError(err.message);
+    } finally {
+      setPartyBusy(false);
+    }
+  }
+
+  async function handleOpenCloseModal() {
+    setCloseError("");
+    try {
+      const latest = await getActiveParty();
+      if (latest) {
+        setActiveParty(latest);
+      }
+    } catch {
+      // Mantém os dados atuais caso a atualização silenciosa falhe.
+    }
+    setShowCloseModal(true);
+  }
+
+  async function handleConfirmCloseParty(playlistName) {
+    if (partyBusy) return;
+    setPartyBusy(true);
+    setCloseError("");
+    try {
+      const result = await closeParty(playlistName);
+      setShowCloseModal(false);
+      setActiveParty(null);
+      setClosedSummary(result);
+      window.dispatchEvent(new Event("party-updated"));
+    } catch (err) {
+      setCloseError(err.message);
+    } finally {
+      setPartyBusy(false);
+    }
+  }
+
+  async function handleCopyCode(code) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Ignora erro caso clipboard esteja bloqueado no navegador.
+    }
+  }
 
   useEffect(() => {
     if (followChat.current && chatRef.current)
@@ -181,10 +284,100 @@ export default function MusicRoom() {
               </button>
             )
           )}
+          {isPartyTune &&
+            (activeParty ? (
+              <button
+                type="button"
+                onClick={() => void handleOpenCloseModal()}
+                disabled={partyBusy}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiPower /> Encerrar festa
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleStartParty()}
+                disabled={partyBusy || partyLoading}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiPlayCircle /> {partyBusy ? "Iniciando..." : "Iniciar festa"}
+              </button>
+            ))}
         </div>
       </header>
 
-      {error && (
+      {isPartyTune && partyError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+        >
+          {partyError}
+        </p>
+      )}
+
+      {isPartyTune && closedSummary && (
+        <section
+          role="status"
+          className="relative flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-white"
+        >
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+              <FiDisc size={24} />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-emerald-200">
+                {closedSummary.finalPlaylist
+                  ? "Festa encerrada e playlist salva na sua Biblioteca!"
+                  : `Festa ${closedSummary.party?.joinCode} encerrada`}
+              </h2>
+              {closedSummary.finalPlaylist ? (
+                <p className="mt-1 text-sm text-gray-200">
+                  <strong className="text-white">
+                    {closedSummary.finalPlaylist.name}
+                  </strong>{" "}
+                  ·{" "}
+                  {closedSummary.playedTracksCount === 1
+                    ? "1 música tocada salva"
+                    : `${closedSummary.playedTracksCount} músicas tocadas salvas`}
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-gray-300">
+                  Nenhuma música chegou a ser reproduzida durante a festa, então
+                  nenhuma playlist vazia foi criada.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {closedSummary.finalPlaylist && (
+              <Link
+                to={`/playlist/${closedSummary.finalPlaylist.id}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-fuchsia-500"
+              >
+                Abrir playlist <FiArrowRight />
+              </Link>
+            )}
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-700 bg-gray-900/70 px-4 py-2.5 text-sm font-medium text-gray-200 transition hover:bg-gray-800"
+            >
+              Ir para Biblioteca
+            </Link>
+            <button
+              type="button"
+              onClick={() => setClosedSummary(null)}
+              aria-label="Fechar aviso"
+              className="cursor-pointer rounded-lg p-2 text-gray-400 transition hover:bg-gray-800 hover:text-white"
+            >
+              <FiX size={16} />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {error && (!isPartyTune || activeParty) && (
         <p
           role="alert"
           className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
@@ -254,13 +447,34 @@ export default function MusicRoom() {
                       </div>
                     </div>
                     <span className="rounded-xl border border-dashed border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-1.5 text-xs text-fuchsia-200">
-                      Código da festa exibido ao iniciar sessão
+                      Clique em &ldquo;Iniciar festa&rdquo; para gerar o código
                     </span>
                   </div>
                 ) : (
                   <p className="text-sm text-gray-400">Carregando seu Duo...</p>
                 ))}
             </div>
+            {isPartyTune && activeParty && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-1.5 text-xs font-semibold text-fuchsia-200">
+                  Código: {activeParty.joinCode}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCode(activeParty.joinCode)}
+                    aria-label="Copiar código da festa"
+                    className="cursor-pointer rounded p-0.5 text-fuchsia-300 transition hover:text-white"
+                  >
+                    {copiedCode ? <FiCheck size={14} /> : <FiCopy size={14} />}
+                  </button>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-gray-800 bg-gray-900 px-3 py-1.5 text-xs text-gray-300">
+                  <FiDisc size={13} className="text-fuchsia-400" />
+                  {activeParty.playedTracksCount === 1
+                    ? "1 música tocada"
+                    : `${activeParty.playedTracksCount ?? 0} músicas tocadas`}
+                </span>
+              </div>
+            )}
           </section>
 
           <section className="relative overflow-hidden rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-purple-950 via-gray-950 to-gray-950 px-6 pb-8 pt-6 text-center">
@@ -618,6 +832,18 @@ export default function MusicRoom() {
         </section>
         )}
       </div>
+
+      {isPartyTune && showCloseModal && activeParty && (
+        <ClosePartyModal
+          party={activeParty}
+          closing={partyBusy}
+          error={closeError}
+          onClose={() => {
+            if (!partyBusy) setShowCloseModal(false);
+          }}
+          onConfirm={(playlistName) => void handleConfirmCloseParty(playlistName)}
+        />
+      )}
     </div>
   );
 }

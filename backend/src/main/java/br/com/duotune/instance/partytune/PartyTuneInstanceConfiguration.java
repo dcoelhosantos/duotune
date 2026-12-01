@@ -4,6 +4,7 @@ import br.com.duotune.framework.policy.ExperienceRecordingPolicy;
 import br.com.duotune.framework.policy.MusicRoomPolicy;
 import br.com.duotune.framework.policy.ParticipantLinkPolicy;
 import br.com.duotune.port.room.RoomStatePersistence;
+import br.com.duotune.repository.PartyRoomPlayedTrackRepository;
 import br.com.duotune.repository.PartyRoomRepository;
 import br.com.duotune.service.PartyGuestSessionService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -31,7 +32,8 @@ public class PartyTuneInstanceConfiguration {
     }
 
     @Bean
-    public RoomStatePersistence roomStatePersistence(PartyRoomRepository parties) {
-        return new PartyTuneRoomStatePersistence(parties);
+    public RoomStatePersistence roomStatePersistence(PartyRoomRepository parties,
+            PartyRoomPlayedTrackRepository playedTracks) {
+        return new PartyTuneRoomStatePersistence(parties, playedTracks);
     }
 }

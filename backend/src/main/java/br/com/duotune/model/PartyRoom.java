@@ -55,6 +55,9 @@ public class PartyRoom {
     @Column(name = "playback_revision", nullable = false)
     private long playbackRevision;
 
+    @Column(name = "final_playlist_id")
+    private Long finalPlaylistId;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public User getDj() { return dj; }
@@ -69,6 +72,8 @@ public class PartyRoom {
     public long getPositionMs() { return positionMs; }
     public long getPlaybackUpdatedAtMs() { return playbackUpdatedAtMs; }
     public long getPlaybackRevision() { return playbackRevision; }
+    public Long getFinalPlaylistId() { return finalPlaylistId; }
+    public void setFinalPlaylistId(Long finalPlaylistId) { this.finalPlaylistId = finalPlaylistId; }
 
     public void replaceQueueItems(List<PartyRoomQueueItem> items) {
         queueItems.clear();

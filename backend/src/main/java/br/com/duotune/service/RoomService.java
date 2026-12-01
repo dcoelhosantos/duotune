@@ -183,6 +183,9 @@ public class RoomService {
         room.playing = playing;
         room.updatedAt = System.currentTimeMillis();
         room.playbackRevision++;
+        if (playing && !room.queue.isEmpty()) {
+            room.recordPlayedTrack(room.queue.get(0).track());
+        }
     }
 
     private State state(Long id, Room room) {

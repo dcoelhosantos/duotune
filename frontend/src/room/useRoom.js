@@ -25,12 +25,9 @@ export function useRoomConnection() {
 
   useEffect(() => {
     let previousDuoId = storedDuoId();
-    function updateDuo() {
-      const nextDuoId = storedDuoId();
-      if (nextDuoId === previousDuoId) return;
-      previousDuoId = nextDuoId;
-      // uma sessão STOMP armazena em cache seu Duo no momento do CONNECT.
-      // nunca o reutilizar para um novo vínculo.
+    function resetRoomSession() {
+      // uma sessão STOMP armazena em cache o grupo ativo no momento do CONNECT.
+      // nunca o reutilizar para um novo vínculo ou uma nova festa.
       void clientRef.current?.deactivate();
       clientRef.current = null;
       endedRef.current = false;
@@ -41,11 +38,19 @@ export function useRoomConnection() {
       setStatus("loading");
       setAttempt((value) => value + 1);
     }
+    function updateDuo() {
+      const nextDuoId = storedDuoId();
+      if (nextDuoId === previousDuoId) return;
+      previousDuoId = nextDuoId;
+      resetRoomSession();
+    }
     window.addEventListener("profile-updated", updateDuo);
     window.addEventListener("storage", updateDuo);
+    window.addEventListener("party-updated", resetRoomSession);
     return () => {
       window.removeEventListener("profile-updated", updateDuo);
       window.removeEventListener("storage", updateDuo);
+      window.removeEventListener("party-updated", resetRoomSession);
     };
   }, []);
 
