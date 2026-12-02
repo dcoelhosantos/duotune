@@ -15,7 +15,10 @@ import {
   joinParty,
   leaveParty,
   saveGuestSession,
+  submitGuestPhoto,
 } from "./guestApi";
+
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 
 export default function GuestJoin() {
   const [partyCode, setPartyCode] = useState("");
@@ -27,12 +30,21 @@ export default function GuestJoin() {
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [isSendingPhoto, setIsSendingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [photoNotice, setPhotoNotice] = useState("");
   const roomAbortRef = useRef(null);
+  const photoInputRef = useRef(null);
 
   const handleSessionExpired = useCallback((message) => {
     setGuest(null);
     setRoomView(null);
     setRoomError("");
+    setPhotoFile(null);
+    setPhotoError("");
+    setPhotoNotice("");
+    if (photoInputRef.current) photoInputRef.current.value = "";
     setError(
       message || "O DJ encerrou a festa e sua sessão foi finalizada.",
     );
@@ -118,6 +130,9 @@ export default function GuestJoin() {
       saveGuestSession(session);
       setRoomView(null);
       setRoomError("");
+      setPhotoFile(null);
+      setPhotoError("");
+      setPhotoNotice("");
       setGuest({
         guestId: session.guestId,
         displayName: session.displayName,
@@ -143,10 +158,38 @@ export default function GuestJoin() {
       setRoomView(null);
       setPartyCode("");
       setDisplayName("");
+      setPhotoFile(null);
+      setPhotoError("");
+      setPhotoNotice("");
+      if (photoInputRef.current) photoInputRef.current.value = "";
     } catch (leaveError) {
       setError(leaveError.message);
     } finally {
       setIsLeaving(false);
+    }
+  }
+
+  async function handlePhotoSubmit(event) {
+    event.preventDefault();
+    if (!photoFile || isSendingPhoto) return;
+    setPhotoError("");
+    setPhotoNotice("");
+    if (photoFile.size > MAX_PHOTO_SIZE) {
+      setPhotoError("A imagem deve ter até 10 MB.");
+      return;
+    }
+
+    setIsSendingPhoto(true);
+    try {
+      await submitGuestPhoto(photoFile);
+      setPhotoFile(null);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      setPhotoNotice("Foto enviada para aprovação do DJ.");
+    } catch (uploadError) {
+      if (uploadError.status === 401) handleSessionExpired(uploadError.message);
+      else setPhotoError(uploadError.message || "Não foi possível enviar a foto.");
+    } finally {
+      setIsSendingPhoto(false);
     }
   }
 
@@ -324,12 +367,33 @@ export default function GuestJoin() {
                   Compartilhe registros da festa para o DJ aprovar no álbum
                   oficial do evento.
                 </p>
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-gray-800 bg-gray-900/60 px-3 py-2.5 text-xs text-gray-400">
-                  <FiCamera size={14} className="text-fuchsia-400 shrink-0" />
-                  <span>
-                    Espaço reservado para envio de fotos da festa ao DJ.
-                  </span>
-                </div>
+                <form className="mt-4 space-y-3" onSubmit={handlePhotoSubmit}>
+                  <label htmlFor="party-photo" className="block text-xs font-medium text-gray-300">
+                    Escolha uma imagem JPG ou PNG (até 10 MB)
+                  </label>
+                  <input
+                    ref={photoInputRef}
+                    id="party-photo"
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    disabled={isSendingPhoto || isLeaving}
+                    onChange={(event) => {
+                      setPhotoFile(event.target.files?.[0] || null);
+                      setPhotoError("");
+                      setPhotoNotice("");
+                    }}
+                    className="block w-full text-xs text-gray-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-gray-800 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-gray-700"
+                  />
+                  {photoError && <p role="alert" className="text-xs text-red-300">{photoError}</p>}
+                  {photoNotice && <p role="status" className="text-xs text-emerald-300">{photoNotice}</p>}
+                  <button
+                    type="submit"
+                    disabled={!photoFile || isSendingPhoto || isLeaving}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <FiCamera size={15} /> {isSendingPhoto ? "Enviando..." : "Enviar para o DJ"}
+                  </button>
+                </form>
               </div>
             </div>
           </div>

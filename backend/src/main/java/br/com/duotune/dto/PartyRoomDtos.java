@@ -13,5 +13,6 @@ public final class PartyRoomDtos {
             @Size(max = 100, message = "O nome da playlist deve ter no máximo 100 caracteres.")
             String playlistName) {}
 
-    public record CloseRoomResponse(RoomInfo party, PlaylistResponse finalPlaylist, int playedTracksCount) {}
+    public record CloseRoomResponse(RoomInfo party, PlaylistResponse finalPlaylist, int playedTracksCount,
+                                    int approvedPhotosCount) {}
 }

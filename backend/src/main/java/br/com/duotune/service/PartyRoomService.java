@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,11 +48,13 @@ public class PartyRoomService {
     private final PartyGuestSessionService guestSessions;
     private final RoomService rooms;
     private final ExperienceRecordingPolicy recordingPolicy;
+    private final PartyPhotoService partyPhotos;
 
+    @Autowired
     public PartyRoomService(UserRepository users, PartyRoomRepository parties,
             PartyRoomPlayedTrackRepository playedTracks, PlaylistRepository playlists,
             PlaylistTrackRepository playlistTracks, PartyGuestSessionService guestSessions,
-            RoomService rooms, ExperienceRecordingPolicy recordingPolicy) {
+            RoomService rooms, ExperienceRecordingPolicy recordingPolicy, PartyPhotoService partyPhotos) {
         this.users = users;
         this.parties = parties;
         this.playedTracks = playedTracks;
@@ -60,6 +63,15 @@ public class PartyRoomService {
         this.guestSessions = guestSessions;
         this.rooms = rooms;
         this.recordingPolicy = recordingPolicy;
+        this.partyPhotos = partyPhotos;
+    }
+
+    public PartyRoomService(UserRepository users, PartyRoomRepository parties,
+            PartyRoomPlayedTrackRepository playedTracks, PlaylistRepository playlists,
+            PlaylistTrackRepository playlistTracks, PartyGuestSessionService guestSessions,
+            RoomService rooms, ExperienceRecordingPolicy recordingPolicy) {
+        this(users, parties, playedTracks, playlists, playlistTracks, guestSessions,
+                rooms, recordingPolicy, null);
     }
 
     @Transactional
@@ -100,6 +112,7 @@ public class PartyRoomService {
         rooms.closePartyRoom(party.getId());
         party.close();
         guestSessions.revokeForParty(party.getId());
+        int approvedPhotosCount = partyPhotos == null ? 0 : partyPhotos.archiveOnPartyClose(party.getId());
 
         List<PartyRoomPlayedTrack> uniquePlayed = deduplicateByTrackId(
                 playedTracks.findAllByPartyRoom_IdOrderByPositionAsc(party.getId()));
@@ -111,7 +124,8 @@ public class PartyRoomService {
         }
 
         PartyRoom savedParty = parties.save(party);
-        return new CloseRoomResponse(info(savedParty, uniquePlayed.size()), finalPlaylist, uniquePlayed.size());
+        return new CloseRoomResponse(info(savedParty, uniquePlayed.size()), finalPlaylist,
+                uniquePlayed.size(), approvedPhotosCount);
     }
 
     private PlaylistResponse saveFinalPlaylist(PartyRoom party, User dj,
@@ -122,8 +136,9 @@ public class PartyRoomService {
         playlist.setUser(dj);
         playlist.setName(resolvedName);
         playlist.setIsFusion(false);
+        String partyDate = PLAYLIST_DATE_FORMAT.format(party.getStartedAt().atZone(DEFAULT_ZONE));
         playlist.setDescription("Playlist salva automaticamente com as músicas tocadas na festa "
-                + party.getJoinCode() + ".");
+                + "em " + partyDate + ".");
         Playlist savedPlaylist = playlists.save(playlist);
 
         List<PlaylistTrack> items = new ArrayList<>(uniquePlayed.size());
