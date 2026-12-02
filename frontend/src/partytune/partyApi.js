@@ -59,3 +59,26 @@ export async function closeParty(playlistName) {
   }
   return request("/active", options);
 }
+
+export async function listPendingPartyTrackRequests(signal) {
+  try {
+    return await request("/active/requests?status=PENDING", { signal });
+  } catch (error) {
+    if (error.status === 404 && error.code === "PARTY_NOT_FOUND") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+export async function acceptPartyTrackRequest(requestId) {
+  return request(`/active/requests/${requestId}/accept`, {
+    method: "POST",
+  });
+}
+
+export async function rejectPartyTrackRequest(requestId) {
+  return request(`/active/requests/${requestId}/reject`, {
+    method: "POST",
+  });
+}
