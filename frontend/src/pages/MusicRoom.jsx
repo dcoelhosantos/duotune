@@ -8,7 +8,6 @@ import {
   FiCopy,
   FiDisc,
   FiHeadphones,
-  FiInbox,
   FiLock,
   FiLogOut,
   FiMessageCircle,
@@ -26,6 +25,7 @@ import {
 } from "react-icons/fi";
 import { useFrameworkInstance } from "../framework/instance";
 import ClosePartyModal from "../partytune/ClosePartyModal";
+import DjModerationPanel from "../partytune/DjModerationPanel";
 import PartyGuestsModal from "../partytune/PartyGuestsModal";
 import {
   closeParty,
@@ -763,38 +763,10 @@ export default function MusicRoom() {
         </div>
 
         {isPartyTune ? (
-          <section
-            aria-label="Pedidos dos Convidados"
-            className="flex h-[34rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-800 bg-gray-950 xl:sticky xl:top-0 xl:h-[clamp(32rem,100cqh,42rem)]"
-          >
-            <header className="flex items-center justify-between shrink-0 border-b border-gray-800 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <span className="rounded-xl bg-fuchsia-500/10 p-2.5 text-fuchsia-400">
-                  <FiInbox size={20} />
-                </span>
-                <div>
-                  <h2 className="font-semibold">Moderação da Festa</h2>
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    Pedidos de músicas e fotos enviados pelos convidados
-                  </p>
-                </div>
-              </div>
-              <FiLock size={14} className="text-gray-600" />
-            </header>
-            <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900 text-fuchsia-400">
-                <FiInbox size={28} />
-              </div>
-              <h3 className="text-sm font-semibold text-gray-200">
-                Nenhum pedido pendente no momento
-              </h3>
-              <p className="mt-2 max-w-xs text-xs leading-relaxed text-gray-400">
-                Quando os convidados sugerirem faixas ou enviarem fotos para o
-                álbum da festa, eles aparecerão aqui para você aprovar ou
-                recusar.
-              </p>
-            </div>
-          </section>
+          <DjModerationPanel
+            key={activeParty?.id ?? "none"}
+            activeParty={activeParty}
+          />
         ) : (
         <section
           aria-label="Chat do Duo"
