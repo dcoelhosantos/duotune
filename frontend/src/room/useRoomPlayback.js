@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFrameworkInstance } from "../framework/instance";
 import { useSpotify } from "../spotify/SpotifyContext";
 import { roomApi } from "./api";
 
 export function useRoomPlayback(room) {
+  const { isPartyTune } = useFrameworkInstance();
   const { info, snapshot, status, joined, updateSnapshot, clientId } = room;
   const {
     deviceId,
@@ -11,6 +13,7 @@ export function useRoomPlayback(room) {
     syncRoomAudio,
     pauseRoomAudio,
     setRoomMode,
+    clearError,
   } = useSpotify();
   const [enabled, setEnabled] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
@@ -19,11 +22,13 @@ export function useRoomPlayback(room) {
   const latest = useRef(null);
   const commandPending = useRef(false);
   const engine = useRef(Promise.resolve());
+  const autoEnabledRef = useRef(false);
   const ready = !!snapshot?.readyUsers?.some(
     (user) => user.userId === info?.currentUserId && user.clientId === clientId,
   );
   const bothReady =
-    status === "connected" && snapshot?.readyUsers?.length === 2;
+    status === "connected" &&
+    (isPartyTune ? ready : snapshot?.readyUsers?.length === 2);
   const track = snapshot?.queue?.[0]?.track;
   const present = !!snapshot?.onlineUserIds?.includes(info?.currentUserId);
 
@@ -36,8 +41,45 @@ export function useRoomPlayback(room) {
 
   useEffect(() => {
     setRoomMode(joined);
+    if (!joined) {
+      autoEnabledRef.current = false;
+    }
     return () => setRoomMode(false);
   }, [joined, setRoomMode]);
+
+  useEffect(() => {
+    if (
+      !isPartyTune ||
+      !joined ||
+      status !== "connected" ||
+      !deviceId ||
+      audioBlocked ||
+      enabled ||
+      autoEnabledRef.current
+    ) {
+      return;
+    }
+    autoEnabledRef.current = true;
+    let active = true;
+    enableRoomAudio()
+      .then(() => {
+        if (active) setEnabled(true);
+      })
+      .catch(() => {
+        if (active) setEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    isPartyTune,
+    joined,
+    status,
+    deviceId,
+    audioBlocked,
+    enabled,
+    enableRoomAudio,
+  ]);
 
   useEffect(() => {
     if (
@@ -182,6 +224,7 @@ export function useRoomPlayback(room) {
 
   async function enableAudio() {
     setPlaybackError("");
+    clearError();
     try {
       await enableRoomAudio();
       setEnabled(true);
@@ -191,12 +234,25 @@ export function useRoomPlayback(room) {
     }
   }
 
+  const prepareAudio = useCallback(() => {
+    setPlaybackError("");
+    clearError();
+    if (!deviceId) return;
+    autoEnabledRef.current = true;
+    setEnabled(true);
+    void enableRoomAudio().catch((error) => {
+      setEnabled(false);
+      setPlaybackError(error.message);
+    });
+  }, [clearError, deviceId, enableRoomAudio]);
+
   const mutate = useCallback(
     async (path, options) => {
       if (commandPending.current) return;
       commandPending.current = true;
       setPlaybackBusy(true);
       setPlaybackError("");
+      clearError();
       try {
         updateSnapshot(await roomApi(path, options));
         return true;
@@ -216,7 +272,7 @@ export function useRoomPlayback(room) {
         setPlaybackBusy(false);
       }
     },
-    [updateSnapshot],
+    [clearError, updateSnapshot],
   );
 
   function control(action, positionMs) {
@@ -232,6 +288,7 @@ export function useRoomPlayback(room) {
 
   function join() {
     setPlaybackError("");
+    clearError();
     setEnabled(true);
     // Aproveita o gesto de entrada para liberar áudio sem exigir outro clique.
     if (deviceId) {
@@ -244,7 +301,10 @@ export function useRoomPlayback(room) {
   }
 
   function leave() {
+    autoEnabledRef.current = false;
     setEnabled(false);
+    setPlaybackError("");
+    clearError();
     engine.current = engine.current
       .catch(() => {})
       .then(pauseRoomAudio)
@@ -254,8 +314,10 @@ export function useRoomPlayback(room) {
 
   return {
     join,
-    needsAudioAction: joined && (audioBlocked || !enabled),
+    needsAudioAction:
+      joined && (!isPartyTune || !!deviceId) && (audioBlocked || !enabled),
     leave,
+    prepareAudio,
     track,
     position,
     bothReady,

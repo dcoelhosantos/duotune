@@ -39,6 +39,9 @@ export default function SpotifyProvider({ children }) {
   useEffect(() => {
     return () => clearTimeout(roomNoticeTimerRef.current);
   }, []);
+  const clearError = useCallback(() => {
+    setError("");
+  }, []);
   const enableRoomAudio = useCallback(async () => {
     if (!playerRef.current || !deviceRef.current)
       throw new Error(
@@ -46,6 +49,7 @@ export default function SpotifyProvider({ children }) {
       );
     await playerRef.current.activateElement();
     setAudioBlocked(false);
+    setError("");
   }, []);
   const pauseRoomAudio = useCallback(async () => {
     const player = playerRef.current;
@@ -66,6 +70,7 @@ export default function SpotifyProvider({ children }) {
         clockOffset,
         forceSeek,
       );
+      if (playback?.playing) setError("");
     },
     [],
   );
@@ -121,7 +126,13 @@ export default function SpotifyProvider({ children }) {
           }
         });
         player.addListener("player_state_changed", (next) => {
-          if (!disposed) setState(next);
+          if (!disposed) {
+            setState(next);
+            if (next && !next.paused) {
+              setError("");
+              setAudioBlocked(false);
+            }
+          }
         });
         const messages = {
           authentication_error:
@@ -139,7 +150,7 @@ export default function SpotifyProvider({ children }) {
           player.addListener(event, () => {
             if (!disposed) {
               setError(message);
-              if (["autoplay_failed", "playback_error"].includes(event))
+              if (event === "autoplay_failed")
                 setAudioBlocked(true);
               if (
                 [
@@ -416,6 +427,7 @@ export default function SpotifyProvider({ children }) {
         currentTrack,
         isPlaying: !!state && !state.paused,
         error,
+        clearError,
         busy,
         playTrack,
         playPlaylist,

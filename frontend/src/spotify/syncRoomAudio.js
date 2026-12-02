@@ -19,14 +19,15 @@ export async function applyRoomPlayback(
       await player.seek(playback.positionMs);
     return;
   }
-  const target = Math.max(
-    0,
-    Math.min(
-      track.durationMs - 1,
-      playback.positionMs +
-        Math.max(0, Date.now() + clockOffset - playback.updatedAt),
-    ),
-  );
+  const elapsedTarget =
+    playback.positionMs +
+    Math.max(0, Date.now() + clockOffset - playback.updatedAt);
+  if (elapsedTarget >= track.durationMs) {
+    // A faixa já chegou ao fim pelo relógio da sala; aguarda o servidor avançar a fila
+    // sem forçar seek/resume no último milissegundo.
+    return;
+  }
+  const target = Math.max(0, Math.min(track.durationMs - 1, elapsedTarget));
   if (current?.track_window.current_track.id !== track.id) {
     let response;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -60,6 +61,12 @@ export async function applyRoomPlayback(
           : "Não foi possível tocar a música no Spotify. Habilite o áudio para tentar novamente.",
       );
   } else {
+    const nearEnd = track.durationMs - target <= 1500;
+    const finishedInSdk =
+      current.paused &&
+      (current.position === 0 || current.position >= track.durationMs - 1000) &&
+      nearEnd;
+    if (finishedInSdk) return;
     if (Math.abs(current.position - target) > (forceSeek ? 0 : 1500))
       await player.seek(target);
     if (current.paused) await player.resume();

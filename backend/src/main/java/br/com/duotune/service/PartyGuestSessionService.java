@@ -15,17 +15,43 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Service
 @ConditionalOnProperty(name = "framework.instance", havingValue = "partytune")
 public class PartyGuestSessionService {
+    public static final int DEFAULT_MAX_GUESTS_PER_PARTY = 32;
+
     private final PartyRoomRepository parties;
+    private final ApplicationEventPublisher events;
+    private final int maxGuestsPerParty;
     private final ConcurrentMap<String, GuestSession> sessions = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, Object> partyLocks = new ConcurrentHashMap<>();
 
     public PartyGuestSessionService(PartyRoomRepository parties) {
+        this(parties, null, DEFAULT_MAX_GUESTS_PER_PARTY);
+    }
+
+    public PartyGuestSessionService(PartyRoomRepository parties, ApplicationEventPublisher events) {
+        this(parties, events, DEFAULT_MAX_GUESTS_PER_PARTY);
+    }
+
+    @Autowired
+    public PartyGuestSessionService(
+            PartyRoomRepository parties,
+            ApplicationEventPublisher events,
+            @Value("${partytune.party.max-guests:" + DEFAULT_MAX_GUESTS_PER_PARTY + "}") int maxGuestsPerParty) {
         this.parties = parties;
+        this.events = events;
+        this.maxGuestsPerParty = Math.max(1, maxGuestsPerParty);
+    }
+
+    public int maxGuestsPerParty() {
+        return maxGuestsPerParty;
     }
 
     public SessionResponse join(JoinRequest request) {
@@ -44,7 +70,18 @@ public class PartyGuestSessionService {
         Instant joinedAt = Instant.now();
         GroupParticipant participant = new GroupParticipant(null, displayName, null, ParticipantRole.GUEST);
         GuestSession session = new GuestSession(guestId, party.getId(), party.getJoinCode(), participant, joinedAt);
-        sessions.put(accessToken, session);
+        Object lock = partyLocks.computeIfAbsent(party.getId(), key -> new Object());
+        synchronized (lock) {
+            long activeGuests = sessions.values().stream()
+                    .filter(existing -> Objects.equals(existing.partyId(), party.getId()))
+                    .count();
+            if (activeGuests >= maxGuestsPerParty) {
+                throw new BusinessException("PARTY_FULL",
+                        "Esta festa atingiu o limite máximo de " + maxGuestsPerParty + " convidados.");
+            }
+            sessions.put(accessToken, session);
+        }
+        notifyParticipantsChanged(party.getId());
 
         return new SessionResponse(accessToken, guestId, participant.name(), party.getId(), party.getJoinCode(), joinedAt);
     }
@@ -58,7 +95,16 @@ public class PartyGuestSessionService {
     /** Ends the guest session voluntarily; deleting an unknown token is harmless. */
     public void leave(String accessToken) {
         if (accessToken == null || accessToken.isBlank()) return;
-        sessions.remove(accessToken);
+        GuestSession removed = sessions.remove(accessToken);
+        if (removed != null) {
+            notifyParticipantsChanged(removed.partyId());
+        }
+    }
+
+    private void notifyParticipantsChanged(Long partyId) {
+        if (events != null && partyId != null) {
+            events.publishEvent(new PartyParticipantsChangedEvent(partyId));
+        }
     }
 
     public List<GroupParticipant> participantsForParty(Long partyId) {
@@ -76,6 +122,9 @@ public class PartyGuestSessionService {
                     && sessions.remove(entry.getKey(), entry.getValue())) {
                 removed++;
             }
+        }
+        if (partyId != null) {
+            partyLocks.remove(partyId);
         }
         return removed;
     }

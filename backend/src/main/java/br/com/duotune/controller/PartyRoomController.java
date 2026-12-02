@@ -1,7 +1,10 @@
 package br.com.duotune.controller;
 
+import br.com.duotune.dto.PartyRoomDtos.CloseRoomRequest;
+import br.com.duotune.dto.PartyRoomDtos.CloseRoomResponse;
 import br.com.duotune.dto.PartyRoomDtos.RoomInfo;
 import br.com.duotune.service.PartyRoomService;
+import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -10,6 +13,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,9 +39,10 @@ public class PartyRoomController {
     }
 
     @DeleteMapping("/active")
-    public ResponseEntity<Void> close(Principal principal) {
-        parties.close(authenticatedEmail(principal));
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<CloseRoomResponse> close(
+            Principal principal,
+            @Valid @RequestBody(required = false) CloseRoomRequest request) {
+        return ResponseEntity.ok(parties.close(authenticatedEmail(principal), request));
     }
 
     private String authenticatedEmail(Principal principal) {

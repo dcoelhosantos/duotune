@@ -1,6 +1,7 @@
 package br.com.duotune.service;
 
 import br.com.duotune.port.room.RoomSessionAccess;
+import br.com.duotune.framework.model.GroupParticipant;
 import br.com.duotune.framework.model.ParticipantGroup;
 import br.com.duotune.framework.policy.MusicRoomPolicy;
 import br.com.duotune.framework.policy.ParticipantLinkPolicy;
@@ -10,6 +11,7 @@ import br.com.duotune.integration.room.RoomPublisher;
 import br.com.duotune.port.music.TrackCatalog;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.UserRepository;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.com.duotune.exception.ApplicationException;
@@ -183,12 +185,47 @@ public class RoomService {
         room.playing = playing;
         room.updatedAt = System.currentTimeMillis();
         room.playbackRevision++;
+        if (playing && !room.queue.isEmpty()) {
+            room.recordPlayedTrack(room.queue.get(0).track());
+        }
+    }
+
+    @EventListener
+    public void onPartyParticipantsChanged(PartyParticipantsChangedEvent event) {
+        if (event == null || event.partyId() == null) return;
+        Room room = rooms.get(event.partyId());
+        if (room == null) return;
+        ParticipantGroup currentGroup = room.participantGroup;
+        if (currentGroup == null) return;
+        Long hostAccountId = currentGroup.participants().stream()
+                .map(GroupParticipant::accountId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        if (hostAccountId == null) return;
+        participantLinks.findActiveGroupFor(hostAccountId)
+                .filter(updated -> Objects.equals(updated.id(), event.partyId()))
+                .ifPresent(updated -> {
+                    synchronized (room) {
+                        room.participantGroup = updated;
+                        room.version++;
+                        publisher.publish(event.partyId(), state(event.partyId(), room));
+                    }
+                });
+    }
+
+    private List<Member> members(Room room) {
+        ParticipantGroup group = room.participantGroup;
+        if (group == null) return List.of();
+        return group.participants().stream()
+                .map(participant -> new Member(participant.accountId(), participant.name(), participant.profileImageUrl()))
+                .toList();
     }
 
     private State state(Long id, Room room) {
         return new State(id, room.version, online(room), List.copyOf(room.messages), List.copyOf(room.queue),
                 new Playback(room.playbackRevision, room.playing, room.positionMs, room.updatedAt),
-                ready(room), System.currentTimeMillis());
+                ready(room), System.currentTimeMillis(), members(room));
     }
 
     private State publish(Long id, Room room) {
@@ -295,7 +332,9 @@ public class RoomService {
                 if (!access.isClientActive(user.getId(), request.clientId()))
                     throw new ApplicationException(ErrorType.CONFLICT, "Reconecte esta aba à sala antes de habilitar o áudio.");
                 var existing = room.ready.get(user.getId());
-                if (existing != null && existing.expiresAt() > System.currentTimeMillis() && !existing.clientId().equals(request.clientId()))
+                long now = System.currentTimeMillis();
+                boolean renewingSameClient = existing != null && existing.expiresAt() > now && existing.clientId().equals(request.clientId());
+                if (existing != null && existing.expiresAt() > now && !existing.clientId().equals(request.clientId()))
                     throw new ApplicationException(ErrorType.CONFLICT, "Seu áudio já está habilitado em outra aba. Saia da sala nessa aba primeiro.");
                 for (var participant : ready(room)) {
                     if (!participant.userId().equals(user.getId())) {
@@ -304,12 +343,22 @@ public class RoomService {
                             throw new ApplicationException(ErrorType.CONFLICT, "Cada participante deve conectar sua própria conta Spotify Premium.");
                     }
                 }
-                room.ready.put(user.getId(), new ReadyLease(request.clientId(), System.currentTimeMillis() + 90000));
+                room.ready.put(user.getId(), new ReadyLease(request.clientId(), now + 90000));
+                if (renewingSameClient && (!room.playing || playbackReady(room))) {
+                    return state(id, room);
+                }
             } else {
                 var lease = room.ready.get(user.getId());
                 if (lease != null && lease.clientId().equals(request.clientId())) room.ready.remove(user.getId());
             }
-            if (room.playing && !playbackReady(room)) playbackChanged(room, position(room), false);
+            if (room.playing && !playbackReady(room)) {
+                if (!room.queue.isEmpty() && position(room) >= room.queue.get(0).track().durationMs()) {
+                    room.queue.remove(0);
+                    playbackChanged(room, 0, false);
+                } else {
+                    playbackChanged(room, position(room), false);
+                }
+            }
             return publish(id, room);
         }
     }
@@ -327,7 +376,14 @@ public class RoomService {
                 throw new ApplicationException(ErrorType.CONFLICT, roomPolicy.playbackUnavailableMessage());
             if (room.queue.isEmpty()) throw new ApplicationException(ErrorType.CONFLICT, "Adicione uma música à fila.");
             switch (request.action() == null ? "" : request.action()) {
-                case "PLAY" -> playbackChanged(room, position(room), true);
+                case "PLAY" -> {
+                    if (position(room) >= room.queue.get(0).track().durationMs()) {
+                        room.queue.remove(0);
+                        playbackChanged(room, 0, !room.queue.isEmpty());
+                    } else {
+                        playbackChanged(room, position(room), true);
+                    }
+                }
                 case "PAUSE" -> playbackChanged(room, position(room), false);
                 case "SEEK" -> {
                     if (request.positionMs() == null || request.positionMs() < 0 || request.positionMs() >= room.queue.get(0).track().durationMs())
@@ -349,12 +405,12 @@ public class RoomService {
         rooms.forEach((id, room) -> {
             synchronized (room) {
                 if (!room.playing) return;
-                if (!playbackReady(room)) {
-                    playbackChanged(room, position(room), false);
-                    publish(id, room);
-                } else if (!room.queue.isEmpty() && position(room) >= room.queue.get(0).track().durationMs()) {
+                if (!room.queue.isEmpty() && position(room) >= room.queue.get(0).track().durationMs()) {
                     room.queue.remove(0);
-                    playbackChanged(room, 0, !room.queue.isEmpty());
+                    playbackChanged(room, 0, !room.queue.isEmpty() && playbackReady(room));
+                    publish(id, room);
+                } else if (!playbackReady(room)) {
+                    playbackChanged(room, position(room), false);
                     publish(id, room);
                 } else {
                     rooms.persistPositionIfDue(id, room, position(room));
