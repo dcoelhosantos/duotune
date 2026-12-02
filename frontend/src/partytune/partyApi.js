@@ -82,3 +82,24 @@ export async function rejectPartyTrackRequest(requestId) {
     method: "POST",
   });
 }
+
+export async function listPendingPartyPhotos(signal) {
+  try {
+    return await request("/active/photos/pending", { signal });
+  } catch (error) {
+    if (error.status === 404 && error.code === "PARTY_NOT_FOUND") return [];
+    throw error;
+  }
+}
+
+export async function moderatePartyPhoto(photoId, action) {
+  return request(`/active/photos/${photoId}/${action}`, { method: "POST" });
+}
+
+export async function listPartyAlbums(signal) {
+  return request("/albums", { signal });
+}
+
+export async function getPartyAlbum(partyId, signal) {
+  return request(`/albums/${partyId}`, { signal });
+}

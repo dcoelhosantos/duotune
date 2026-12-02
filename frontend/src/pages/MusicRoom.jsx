@@ -26,6 +26,7 @@ import {
 import { useFrameworkInstance } from "../framework/instance";
 import ClosePartyModal from "../partytune/ClosePartyModal";
 import DjModerationPanel from "../partytune/DjModerationPanel";
+import DjPhotoModerationPanel from "../partytune/DjPhotoModerationPanel";
 import PartyGuestsModal from "../partytune/PartyGuestsModal";
 import {
   closeParty,
@@ -395,10 +396,21 @@ export default function MusicRoom() {
                   nenhuma playlist foi criada.
                 </p>
               )}
+              <p className="mt-1 text-sm text-gray-300">
+                {closedSummary.approvedPhotosCount === 1
+                  ? "1 foto aprovada foi guardada no álbum da festa."
+                  : `${closedSummary.approvedPhotosCount ?? 0} fotos aprovadas foram guardadas no álbum da festa.`}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/memorias"
+              className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-fuchsia-500"
+            >
+              Abrir álbum da festa <FiArrowRight />
+            </Link>
             {closedSummary.finalPlaylist && (
               <Link
                 to={`/playlist/${closedSummary.finalPlaylist.id}`}
@@ -763,10 +775,16 @@ export default function MusicRoom() {
         </div>
 
         {isPartyTune ? (
-          <DjModerationPanel
-            key={activeParty?.id ?? "none"}
-            activeParty={activeParty}
-          />
+          <div className="space-y-4">
+            <DjModerationPanel
+              key={`tracks-${activeParty?.id ?? "none"}`}
+              activeParty={activeParty}
+            />
+            <DjPhotoModerationPanel
+              key={`photos-${activeParty?.id ?? "none"}`}
+              activeParty={activeParty}
+            />
+          </div>
         ) : (
         <section
           aria-label="Chat do Duo"

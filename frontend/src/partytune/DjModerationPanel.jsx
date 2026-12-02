@@ -179,7 +179,7 @@ export default function DjModerationPanel({ activeParty }) {
   return (
     <section
       aria-label="Pedidos dos Convidados"
-      className="flex h-[34rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-800 bg-gray-950 xl:sticky xl:top-0 xl:h-[clamp(32rem,100cqh,42rem)]"
+      className="flex h-[34rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-800 bg-gray-950"
     >
       <header className="flex items-center justify-between gap-3 shrink-0 border-b border-gray-800 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">

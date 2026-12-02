@@ -111,6 +111,15 @@ export async function submitGuestTrackRequest(trackId) {
   });
 }
 
+export async function submitGuestPhoto(image) {
+  const form = new FormData();
+  form.append("image", image);
+  return guestRequest("/api/v1/parties/guest-sessions/current/photos", {
+    method: "POST",
+    body: form,
+  });
+}
+
 export async function listGuestTrackRequests({ signal } = {}) {
   return guestRequest("/api/v1/parties/guest-sessions/current/requests", {
     signal,

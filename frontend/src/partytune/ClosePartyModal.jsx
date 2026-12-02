@@ -118,6 +118,11 @@ export default function ClosePartyModal({
             </div>
           )}
 
+          <p className="rounded-xl border border-gray-800 bg-gray-900/70 p-3 text-xs leading-relaxed text-gray-300">
+            As fotos aprovadas ficam no álbum da festa. As que ainda estiverem
+            pendentes serão descartadas ao encerrar.
+          </p>
+
           {error && (
             <p
               role="alert"
