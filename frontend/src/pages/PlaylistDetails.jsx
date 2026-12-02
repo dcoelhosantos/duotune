@@ -24,7 +24,7 @@ import DedicateTrackModal from "../components/DedicateTrackModal";
 import { useFrameworkInstance } from "../framework/instance";
 
 export default function PlaylistDetails() {
-  const { features } = useFrameworkInstance();
+  const { features, isPartyTune } = useFrameworkInstance();
   const { id } = useParams();
   const navigate = useNavigate();
   const { status: roomStatus } = useRoom();
@@ -245,7 +245,9 @@ export default function PlaylistDetails() {
                       title={
                         roomConnected
                           ? "Selecionar músicas para a sala"
-                          : "Entre na sala musical para adicionar músicas à fila"
+                          : isPartyTune
+                            ? "Inicie uma festa para adicionar músicas à fila"
+                            : "Entre na sala musical para adicionar músicas à fila"
                       }
                       aria-haspopup="dialog"
                       onClick={() => {
@@ -259,7 +261,9 @@ export default function PlaylistDetails() {
 
                     {!roomConnected && (
                       <p className="px-4 pb-2 text-xs text-gray-400">
-                        Entre na sala musical para adicionar músicas.
+                        {isPartyTune
+                          ? "Inicie uma festa para adicionar músicas."
+                          : "Entre na sala musical para adicionar músicas."}
                       </p>
                     )}
 

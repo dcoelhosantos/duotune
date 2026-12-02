@@ -108,17 +108,26 @@ function resolveInitialInstanceKey() {
   return FALLBACK_INSTANCE;
 }
 
+const hasExplicitEnv = Boolean(envInstanceKey && INSTANCES[envInstanceKey]);
 let activeKey = resolveInitialInstanceKey();
+let instanceResolved = hasExplicitEnv;
+let currentSnapshot = { ...INSTANCES[activeKey], resolved: instanceResolved };
 const listeners = new Set();
 
-function setActiveInstanceKey(nextKey) {
+function updateInstanceState(nextKey, nextResolved) {
   const normalized = nextKey?.trim().toLowerCase();
-  if (!normalized || !INSTANCES[normalized] || normalized === activeKey) {
+  const resolvedKey =
+    normalized && INSTANCES[normalized] ? normalized : activeKey;
+  const resolvedFlag =
+    typeof nextResolved === "boolean" ? nextResolved : instanceResolved;
+  if (resolvedKey === activeKey && resolvedFlag === instanceResolved) {
     return;
   }
-  activeKey = normalized;
+  activeKey = resolvedKey;
+  instanceResolved = resolvedFlag;
+  currentSnapshot = { ...INSTANCES[activeKey], resolved: instanceResolved };
   try {
-    localStorage.setItem(STORAGE_KEY, normalized);
+    localStorage.setItem(STORAGE_KEY, activeKey);
   } catch {
     // Ignora erro caso localStorage esteja indisponível.
   }
@@ -131,7 +140,7 @@ function subscribe(listener) {
 }
 
 function getSnapshot() {
-  return INSTANCES[activeKey];
+  return currentSnapshot;
 }
 
 let syncStarted = false;
@@ -142,7 +151,7 @@ let syncStarted = false;
  * tenha sido fixada manualmente no ambiente do Vite.
  */
 export function syncFrameworkInstanceWithBackend() {
-  if (envInstanceKey && INSTANCES[envInstanceKey]) {
+  if (hasExplicitEnv) {
     return;
   }
   if (syncStarted) return;
@@ -151,12 +160,11 @@ export function syncFrameworkInstanceWithBackend() {
   fetch("/api/v1/framework/instance")
     .then((response) => (response.ok ? response.json() : null))
     .then((data) => {
-      if (data?.instance && INSTANCES[data.instance.trim().toLowerCase()]) {
-        setActiveInstanceKey(data.instance);
-      }
+      updateInstanceState(data?.instance, true);
     })
     .catch(() => {
       // Se o backend estiver offline, mantém a instância de fallback (FALLBACK_INSTANCE).
+      updateInstanceState(activeKey, true);
     });
 }
 

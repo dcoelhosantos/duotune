@@ -13,15 +13,20 @@ import {
   FiLogOut,
   FiMessageCircle,
   FiMusic,
+  FiPause,
+  FiPlay,
   FiPlayCircle,
   FiPower,
   FiRefreshCw,
   FiSend,
+  FiSkipForward,
+  FiUsers,
   FiWifi,
   FiX,
 } from "react-icons/fi";
 import { useFrameworkInstance } from "../framework/instance";
 import ClosePartyModal from "../partytune/ClosePartyModal";
+import PartyGuestsModal from "../partytune/PartyGuestsModal";
 import {
   closeParty,
   createParty,
@@ -30,6 +35,16 @@ import {
 import RoomQueue from "../room/RoomQueue";
 import { useRoom } from "../room/RoomContext";
 import { useSpotify } from "../spotify/SpotifyContext";
+
+const MAX_INLINE_PARTY_GUESTS = 3;
+
+function formatClock(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "0:00";
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
 
 const labels = {
   loading: "Preparando sua sala",
@@ -91,11 +106,14 @@ export default function MusicRoom() {
     prepareAudio,
     send,
     track,
+    position,
     audioReady,
     bothReady,
     enableAudio,
     needsAudioAction,
     playbackError,
+    playbackBusy,
+    control,
   } = useRoom();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -106,6 +124,7 @@ export default function MusicRoom() {
   const [partyBusy, setPartyBusy] = useState(false);
   const [partyError, setPartyError] = useState("");
   const [showCloseModal, setShowCloseModal] = useState(false);
+  const [showGuestsModal, setShowGuestsModal] = useState(false);
   const [closeError, setCloseError] = useState("");
   const [closedSummary, setClosedSummary] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -118,6 +137,18 @@ export default function MusicRoom() {
   const messages = snapshot?.messages;
   const onlineIds = snapshot?.onlineUserIds || [];
   const onlineCount = onlineIds.length;
+  const partyDjMember = isPartyTune
+    ? info?.members.find((member) => member.id === info.currentUserId) || null
+    : null;
+  const partyGuestMembers = isPartyTune
+    ? (info?.members || []).filter((member) => !member.id)
+    : [];
+  const visiblePartyGuests = partyGuestMembers.slice(0, MAX_INLINE_PARTY_GUESTS);
+  const hiddenPartyGuestCount = Math.max(
+    0,
+    partyGuestMembers.length - visiblePartyGuests.length,
+  );
+  const isPlaying = active && !!snapshot?.playback?.playing;
   const statusLabel =
     status === "unpaired"
       ? isPartyTune
@@ -411,38 +442,97 @@ export default function MusicRoom() {
             }
             className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-800 bg-gray-950/60 px-5 py-4"
           >
-            <div className="flex flex-wrap gap-6">
-              {info?.members.map((member, index) => (
-                <div
-                  key={member.id ?? `${member.name}-${index}`}
-                  className="flex min-w-0 items-center gap-3"
-                >
-                  <Avatar
-                    member={member}
-                    online={
-                      member.id ? onlineIds.includes(member.id) : true
-                    }
-                  />
-                  <div>
-                    <p className="max-w-40 truncate text-sm font-semibold">
-                      {member.id === info.currentUserId
-                        ? `${member.name.split(" ")[0]} (você)`
-                        : member.name.split(" ")[0]}
-                    </p>
-                    <p
-                      className={`mt-0.5 text-xs ${!member.id || onlineIds.includes(member.id) ? "text-emerald-400" : "text-gray-500"}`}
+            <div className="flex flex-wrap items-center gap-5">
+              {isPartyTune && info ? (
+                <>
+                  {partyDjMember && (
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar
+                        member={partyDjMember}
+                        online={onlineIds.includes(partyDjMember.id)}
+                      />
+                      <div>
+                        <p className="max-w-40 truncate text-sm font-semibold">
+                          {partyDjMember.name.split(" ")[0]} (você)
+                        </p>
+                        <p
+                          className={`mt-0.5 text-xs ${onlineIds.includes(partyDjMember.id) ? "text-emerald-400" : "text-gray-500"}`}
+                        >
+                          {onlineIds.includes(partyDjMember.id)
+                            ? "DJ na sala"
+                            : connecting
+                              ? "Conectando..."
+                              : "Fora da sala"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {visiblePartyGuests.map((guest, index) => (
+                    <div
+                      key={`${guest.name}-${index}`}
+                      className="flex min-w-0 items-center gap-3"
                     >
-                      {!member.id
-                        ? "Convidado na festa"
-                        : onlineIds.includes(member.id)
-                          ? "Na sala"
-                          : snapshot
-                            ? "Fora da sala"
-                            : "Presença indisponível"}
-                    </p>
+                      <Avatar member={guest} online={true} />
+                      <div>
+                        <p className="max-w-36 truncate text-sm font-semibold">
+                          {guest.name.split(" ")[0]}
+                        </p>
+                        <p className="mt-0.5 text-xs text-emerald-400">
+                          Convidado na festa
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {partyGuestMembers.length === 0 ? (
+                    <span className="text-xs text-gray-500">
+                      Nenhum convidado na festa ainda
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowGuestsModal(true)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-medium text-gray-200 transition hover:border-fuchsia-500/50 hover:text-white"
+                    >
+                      <FiUsers size={13} className="text-fuchsia-400" />
+                      {hiddenPartyGuestCount > 0
+                        ? `+${hiddenPartyGuestCount} · Ver todos (${partyGuestMembers.length})`
+                        : `Ver convidados (${partyGuestMembers.length})`}
+                    </button>
+                  )}
+                </>
+              ) : (
+                info?.members.map((member, index) => (
+                  <div
+                    key={member.id ?? `${member.name}-${index}`}
+                    className="flex min-w-0 items-center gap-3"
+                  >
+                    <Avatar
+                      member={member}
+                      online={
+                        member.id ? onlineIds.includes(member.id) : true
+                      }
+                    />
+                    <div>
+                      <p className="max-w-40 truncate text-sm font-semibold">
+                        {member.id === info.currentUserId
+                          ? `${member.name.split(" ")[0]} (você)`
+                          : member.name.split(" ")[0]}
+                      </p>
+                      <p
+                        className={`mt-0.5 text-xs ${!member.id || onlineIds.includes(member.id) ? "text-emerald-400" : "text-gray-500"}`}
+                      >
+                        {!member.id
+                          ? "Convidado na festa"
+                          : onlineIds.includes(member.id)
+                            ? "Na sala"
+                            : snapshot
+                              ? "Fora da sala"
+                              : "Presença indisponível"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
               {!info &&
                 (isPartyTune ? (
                   <div className="flex flex-wrap items-center justify-between gap-4 w-full">
@@ -531,25 +621,76 @@ export default function MusicRoom() {
                 )}
               </div>
             </div>
+            {isPartyTune && active && track && (
+              <span
+                className={`mb-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+                  isPlaying
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    : "border-gray-700 bg-gray-900/80 text-gray-300"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isPlaying ? "animate-pulse bg-emerald-400" : "bg-gray-500"}`}
+                />
+                {isPlaying ? "Tocando agora" : "Pausada"}
+              </span>
+            )}
             <h2 className="text-xl font-semibold sm:text-2xl">
               {track?.title ||
                 (isPartyTune
                   ? "A pista está pronta para o próximo som"
                   : "Toda boa trilha começa com vocês")}
             </h2>
-            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-gray-400">
-              {active
-                ? isPartyTune
-                  ? "Sua sala da festa está aberta. Gerencie a fila e acompanhe a interação ao vivo."
-                  : "Sua sala está aberta. Use o chat para trocar ideias e combinar a próxima música."
-                : isPartyTune
-                  ? activeParty
-                    ? connecting
-                      ? "Conectando à cabine da festa para liberar a fila e o player..."
-                      : "A conexão com a cabine foi interrompida. Reconecte para continuar comandando a festa."
-                    : "Inicie a festa para abrir a cabine, gerar o código dos convidados e comandar a fila."
-                  : "Entre na sala e encontre seu Duo em um espaço só de vocês."}
-            </p>
+            {isPartyTune && track?.artist && (
+              <p className="mt-1 text-sm font-medium text-fuchsia-200/80">
+                {track.artist}
+              </p>
+            )}
+            {isPartyTune && active && track ? (
+              <div className="mt-5 flex flex-col items-center gap-3">
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    disabled={!bothReady || playbackBusy}
+                    onClick={() => control(isPlaying ? "PAUSE" : "PLAY")}
+                    aria-label={isPlaying ? "Pausar música" : "Reproduzir música"}
+                    className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-gray-950 shadow-lg transition hover:bg-fuchsia-200 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isPlaying ? (
+                      <FiPause size={20} />
+                    ) : (
+                      <FiPlay size={20} className="ml-0.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!bothReady || playbackBusy}
+                    onClick={() => control("NEXT")}
+                    aria-label="Próxima música da fila"
+                    className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <FiSkipForward size={18} />
+                  </button>
+                </div>
+                <p className="text-xs tabular-nums text-gray-400">
+                  {formatClock(position)} / {formatClock(track.durationMs)}
+                </p>
+              </div>
+            ) : (
+              <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-gray-400">
+                {active
+                  ? isPartyTune
+                    ? "Sua sala da festa está aberta. Adicione músicas ou playlists na fila abaixo para começar."
+                    : "Sua sala está aberta. Use o chat para trocar ideias e combinar a próxima música."
+                  : isPartyTune
+                    ? activeParty
+                      ? connecting
+                        ? "Conectando à cabine da festa para liberar a fila e o player..."
+                        : "A conexão com a cabine foi interrompida. Reconecte para continuar comandando a festa."
+                      : "Inicie a festa para abrir a cabine, gerar o código dos convidados e comandar a fila."
+                    : "Entre na sala e encontre seu Duo em um espaço só de vocês."}
+              </p>
+            )}
             {!active &&
               !connecting &&
               status !== "unpaired" &&
@@ -866,6 +1007,16 @@ export default function MusicRoom() {
             if (!partyBusy) setShowCloseModal(false);
           }}
           onConfirm={(playlistName) => void handleConfirmCloseParty(playlistName)}
+        />
+      )}
+
+      {isPartyTune && showGuestsModal && activeParty && (
+        <PartyGuestsModal
+          dj={partyDjMember}
+          djOnline={Boolean(partyDjMember && onlineIds.includes(partyDjMember.id))}
+          guests={partyGuestMembers}
+          joinCode={activeParty.joinCode}
+          onClose={() => setShowGuestsModal(false)}
         />
       )}
     </div>
