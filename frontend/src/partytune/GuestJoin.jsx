@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FiArrowLeft,
   FiCamera,
   FiHeadphones,
+  FiList,
   FiLogOut,
   FiMusic,
-  FiSend,
 } from "react-icons/fi";
 import { Link } from "react-router-dom";
+import GuestTrackSuggestions from "./GuestTrackSuggestions";
 import {
   getCurrentGuestSession,
+  getGuestRoom,
   joinParty,
   leaveParty,
   saveGuestSession,
@@ -19,10 +21,22 @@ export default function GuestJoin() {
   const [partyCode, setPartyCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [guest, setGuest] = useState(null);
+  const [roomView, setRoomView] = useState(null);
+  const [roomError, setRoomError] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isLeaving, setIsLeaving] = useState(false);
+  const roomAbortRef = useRef(null);
+
+  const handleSessionExpired = useCallback((message) => {
+    setGuest(null);
+    setRoomView(null);
+    setRoomError("");
+    setError(
+      message || "O DJ encerrou a festa e sua sessão foi finalizada.",
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -31,15 +45,69 @@ export default function GuestJoin() {
         if (active && current) setGuest(current);
       })
       .catch((sessionError) => {
-        if (active && (sessionError.status !== 401 || sessionError.code === "GUEST_SESSION_EXPIRED")) {
+        if (
+          active &&
+          (sessionError.status !== 401 ||
+            sessionError.code === "GUEST_SESSION_EXPIRED")
+        ) {
           setError(sessionError.message);
         }
       })
       .finally(() => {
         if (active) setIsCheckingSession(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!guest || isLeaving) {
+      roomAbortRef.current?.abort();
+      return;
+    }
+
+    let active = true;
+    let pending = false;
+
+    async function loadRoom() {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      const controller = new AbortController();
+      roomAbortRef.current = controller;
+      try {
+        const view = await getGuestRoom({ signal: controller.signal });
+        if (active && !controller.signal.aborted) {
+          setRoomView(view);
+          setRoomError("");
+        }
+      } catch (err) {
+        if (!active || controller.signal.aborted || err.name === "AbortError") {
+          return;
+        }
+        if (err.status === 401) {
+          handleSessionExpired(err.message);
+          return;
+        }
+        setRoomError(err.message || "Não foi possível carregar o estado da sala.");
+      } finally {
+        pending = false;
+        if (roomAbortRef.current === controller) {
+          roomAbortRef.current = null;
+        }
+      }
+    }
+
+    void loadRoom();
+    const timer = setInterval(loadRoom, 5000);
+    document.addEventListener("visibilitychange", loadRoom);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", loadRoom);
+      roomAbortRef.current?.abort();
+    };
+  }, [guest, isLeaving, handleSessionExpired]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -48,6 +116,8 @@ export default function GuestJoin() {
     try {
       const session = await joinParty(partyCode.trim(), displayName.trim());
       saveGuestSession(session);
+      setRoomView(null);
+      setRoomError("");
       setGuest({
         guestId: session.guestId,
         displayName: session.displayName,
@@ -64,10 +134,13 @@ export default function GuestJoin() {
 
   async function handleLeave() {
     setError("");
+    setRoomError("");
     setIsLeaving(true);
+    roomAbortRef.current?.abort();
     try {
       await leaveParty();
       setGuest(null);
+      setRoomView(null);
       setPartyCode("");
       setDisplayName("");
     } catch (leaveError) {
@@ -78,11 +151,13 @@ export default function GuestJoin() {
   }
 
   const isDjLoggedIn = Boolean(localStorage.getItem("accessToken"));
+  const currentTrack = roomView?.currentTrack || null;
+  const queue = roomView?.queue || [];
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-950 px-5 py-10 text-white">
       <section
-        className={`w-full ${guest ? "max-w-3xl" : "max-w-md"} rounded-2xl border border-gray-800 bg-gray-900 p-7 shadow-xl transition-all`}
+        className={`w-full ${guest ? "max-w-5xl" : "max-w-md"} rounded-2xl border border-gray-800 bg-gray-900 p-7 shadow-xl transition-all`}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <Link
@@ -137,42 +212,106 @@ export default function GuestJoin() {
               </p>
             )}
 
-            <div className="rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-purple-950/70 via-gray-950 to-gray-950 p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/20 text-fuchsia-300">
-                  <FiHeadphones size={24} />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-fuchsia-300">
-                    Tocando agora na festa
-                  </p>
-                  <h2 className="text-lg font-bold text-white">
-                    Aguardando o DJ iniciar a reprodução
+            <div className="rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-purple-950/70 via-gray-950 to-gray-950 p-5 space-y-5">
+              {roomError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+                >
+                  {roomError}
+                </p>
+              )}
+
+              <div className="flex items-center gap-4">
+                {currentTrack?.imageUrl ? (
+                  <img
+                    src={currentTrack.imageUrl}
+                    alt=""
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-md"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/20 text-fuchsia-300">
+                    <FiHeadphones size={24} />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-fuchsia-300">
+                      Tocando agora na festa
+                    </p>
+                    {currentTrack && (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          roomView?.playing
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                            : "border-gray-700 bg-gray-900 text-gray-300"
+                        }`}
+                      >
+                        {roomView?.playing ? "Tocando" : "Pausada"}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="truncate text-lg font-bold text-white">
+                    {currentTrack
+                      ? currentTrack.title
+                      : "Aguardando o DJ iniciar a reprodução"}
                   </h2>
-                  <p className="text-xs text-gray-400">
-                    Acompanhe por aqui a faixa atual e a fila aprovada pelo DJ.
+                  <p className="truncate text-xs text-gray-400">
+                    {currentTrack
+                      ? currentTrack.artist
+                      : "Acompanhe por aqui a faixa atual e a fila aprovada pelo DJ."}
                   </p>
                 </div>
+              </div>
+
+              <div className="border-t border-white/10 pt-4">
+                <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-300">
+                  <FiList className="text-fuchsia-400" /> Fila da festa ·{" "}
+                  {queue.length}
+                </h3>
+                {queue.length === 0 ? (
+                  <p className="text-xs text-gray-400">
+                    A fila está vazia no momento. Sugira uma música para o DJ!
+                  </p>
+                ) : (
+                  <ol className="max-h-48 space-y-2 overflow-y-auto">
+                    {queue.map((entry, index) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-center gap-3 rounded-xl border border-gray-800/80 bg-gray-900/60 p-2.5"
+                      >
+                        {entry.track.imageUrl ? (
+                          <img
+                            src={entry.track.imageUrl}
+                            alt=""
+                            className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-500">
+                            <FiMusic size={14} />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium text-white">
+                            {entry.track.title}
+                          </p>
+                          <p className="truncate text-[11px] text-gray-400">
+                            {index === 0 ? "No player" : `${index + 1}ª na fila`}{" "}
+                            · {entry.track.artist}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-gray-800 bg-gray-950/80 p-5">
-                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                  <FiMusic size={20} />
-                </div>
-                <h3 className="font-semibold text-white">Sugerir Música</h3>
-                <p className="mt-1 text-xs leading-relaxed text-gray-400">
-                  Envie pedidos musicais para o DJ avaliar e adicionar à fila da
-                  festa.
-                </p>
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-gray-800 bg-gray-900/60 px-3 py-2.5 text-xs text-gray-400">
-                  <FiSend size={14} className="text-fuchsia-400 shrink-0" />
-                  <span>
-                    Espaço reservado para busca e envio de sugestões ao DJ.
-                  </span>
-                </div>
-              </div>
+            <div className="grid gap-4 md:grid-cols-2 items-start">
+              <GuestTrackSuggestions
+                onSessionExpired={handleSessionExpired}
+                isLeaving={isLeaving}
+              />
 
               <div className="rounded-2xl border border-gray-800 bg-gray-950/80 p-5">
                 <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
