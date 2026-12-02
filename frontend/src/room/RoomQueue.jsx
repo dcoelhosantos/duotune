@@ -5,21 +5,32 @@ import { spotifyApi } from "../spotify/api";
 import RoomPlaylists from "./RoomPlaylists";
 import { useRoom } from "./RoomContext";
 
+function formatDuration(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
 export default function RoomQueue() {
   const { isPartyTune } = useFrameworkInstance();
   const { snapshot, status, addTrack, removeTrack, playbackBusy } = useRoom();
   const [showPlaylists, setShowPlaylists] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
+  const [searchedTerm, setSearchedTerm] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const searchRef = useRef(null);
   const requestRef = useRef(null);
   const active = status === "connected";
+  const isPlaying = active && !!snapshot?.playback?.playing;
 
   function dismissSearch() {
     requestRef.current?.abort();
     setResults([]);
+    setSearchedTerm("");
     setError("");
     setSearching(false);
   }
@@ -49,11 +60,15 @@ export default function RoomQueue() {
     setSearching(true);
     setError("");
     try {
+      const term = query.trim();
       const tracks = await spotifyApi(
-        `search?q=${encodeURIComponent(query.trim())}`,
+        `search?q=${encodeURIComponent(term)}`,
         { signal: request.signal },
       );
-      if (!request.signal.aborted) setResults(tracks);
+      if (!request.signal.aborted) {
+        setResults(tracks);
+        setSearchedTerm(term);
+      }
     } catch (err) {
       if (!request.signal.aborted) setError(err.message);
     } finally {
@@ -63,42 +78,55 @@ export default function RoomQueue() {
   return (
     <section className="rounded-2xl border border-gray-800 bg-gray-950/60 p-5">
       <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">
-        <FiList className="text-fuchsia-400" /> Fila compartilhada ·{" "}
+        <FiList className="text-fuchsia-400" />{" "}
+        {isPartyTune ? "Fila da festa" : "Fila compartilhada"} ·{" "}
         {snapshot?.queue?.length || 0}/99
       </h2>
       <ol className="max-h-64 space-y-3 overflow-y-auto">
-        {snapshot?.queue?.map((entry, index) => (
-          <li
-            key={entry.id}
-            className="flex items-center gap-3 rounded-xl border border-gray-800 p-3"
-          >
-            {entry.track.imageUrl && (
-              <img
-                src={entry.track.imageUrl}
-                alt=""
-                className="h-11 w-11 rounded-lg"
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {entry.track.title}
-              </p>
-              <p className="truncate text-xs text-gray-400">
-                {index === 0 ? "No player" : `${index + 1}ª na fila`} ·{" "}
-                {entry.track.artist}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={!active || playbackBusy}
-              onClick={() => removeTrack(entry.id)}
-              aria-label={`Remover ${entry.track.title} da fila`}
-              className="cursor-pointer rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+        {snapshot?.queue?.map((entry, index) => {
+          const duration = formatDuration(entry.track.durationMs);
+          return (
+            <li
+              key={entry.id}
+              className={`flex items-center gap-3 rounded-xl border p-3 ${
+                index === 0
+                  ? "border-fuchsia-500/35 bg-fuchsia-500/5"
+                  : "border-gray-800"
+              }`}
             >
-              <FiTrash2 />
-            </button>
-          </li>
-        ))}
+              {entry.track.imageUrl && (
+                <img
+                  src={entry.track.imageUrl}
+                  alt=""
+                  className="h-11 w-11 rounded-lg object-cover"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">
+                  {entry.track.title}
+                </p>
+                <p className="truncate text-xs text-gray-400">
+                  {index === 0
+                    ? isPlaying
+                      ? "Tocando agora"
+                      : "No player"
+                    : `${index + 1}ª na fila`}{" "}
+                  · {entry.track.artist}
+                  {duration ? ` · ${duration}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!active || playbackBusy}
+                onClick={() => removeTrack(entry.id)}
+                aria-label={`Remover ${entry.track.title} da fila`}
+                className="cursor-pointer rounded-lg p-2 text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+              >
+                <FiTrash2 />
+              </button>
+            </li>
+          );
+        })}
       </ol>
       {!snapshot?.queue?.length && (
         <p className="mt-5 text-sm text-gray-400">
@@ -132,7 +160,11 @@ export default function RoomQueue() {
               setQuery(event.target.value);
               dismissSearch();
             }}
-            placeholder="Qual música vocês querem ouvir?"
+            placeholder={
+              isPartyTune
+                ? "Buscar música ou artista para a fila da festa..."
+                : "Qual música vocês querem ouvir?"
+            }
             maxLength={200}
             className="min-w-0 flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-sm outline-none focus:border-fuchsia-500"
           />
@@ -147,6 +179,11 @@ export default function RoomQueue() {
         {error && (
           <p role="alert" className="mt-3 text-sm text-red-300">
             {error}
+          </p>
+        )}
+        {!searching && searchedTerm && results.length === 0 && !error && (
+          <p className="mt-3 text-xs text-gray-400">
+            Nenhuma música encontrada para &ldquo;{searchedTerm}&rdquo;.
           </p>
         )}
         {results.length > 0 && (

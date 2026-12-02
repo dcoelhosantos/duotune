@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFrameworkInstance } from "../framework/instance";
 import { applyRoomPlayback } from "./syncRoomAudio";
 import { SpotifyContext } from "./SpotifyContext";
 import { loadSpotifySdk, spotifyApi } from "./api";
@@ -10,6 +11,11 @@ function spotifyErrorMessage(error) {
 }
 
 export default function SpotifyProvider({ children }) {
+  const { isPartyTune } = useFrameworkInstance();
+  const isPartyTuneRef = useRef(isPartyTune);
+  useEffect(() => {
+    isPartyTuneRef.current = isPartyTune;
+  }, [isPartyTune]);
   const [needsAuthorization, setNeedsAuthorization] = useState(false);
   const [playerVisible, setPlayerVisible] = useState(false);
   const [activePlaylistId, setActivePlaylistId] = useState(null);
@@ -150,7 +156,10 @@ export default function SpotifyProvider({ children }) {
           player.addListener(event, () => {
             if (!disposed) {
               setError(message);
-              if (event === "autoplay_failed")
+              if (
+                event === "autoplay_failed" ||
+                (event === "playback_error" && !isPartyTuneRef.current)
+              )
                 setAudioBlocked(true);
               if (
                 [

@@ -17,6 +17,7 @@ import CreatePlaylistModal from "../components/CreatePlaylistModal";
 import { playlistApi } from "../playlists/api";
 import { duoApi } from "../duo/api";
 import { useFrameworkInstance } from "../framework/instance";
+import { getActiveParty } from "../partytune/partyApi";
 import { useSpotify } from "../spotify/SpotifyContext";
 
 const PlaylistCard = ({ pl }) => {
@@ -61,10 +62,11 @@ export default function Home() {
     storedUser.duoId !== "null";
 
   const navigate = useNavigate();
-  const { playTrack, connected } = useSpotify();
+  const { playTrack, connected, loading: spotifyLoading } = useSpotify();
 
   const [apiPlaylists, setApiPlaylists] = useState([]);
   const [duoPlaylists, setDuoPlaylists] = useState([]);
+  const [activeParty, setActiveParty] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -161,6 +163,30 @@ export default function Home() {
     };
   }, [features.sharedPartnerPlaylists, hasDuo]);
 
+  useEffect(() => {
+    if (!isPartyTune) return;
+    let active = true;
+    let controller = null;
+
+    function loadActiveParty() {
+      controller?.abort();
+      controller = new AbortController();
+      getActiveParty(controller.signal)
+        .then((party) => {
+          if (active) setActiveParty(party);
+        })
+        .catch(() => {});
+    }
+
+    loadActiveParty();
+    window.addEventListener("party-updated", loadActiveParty);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.removeEventListener("party-updated", loadActiveParty);
+    };
+  }, [isPartyTune]);
+
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
       {isPartyTune && (
@@ -171,9 +197,17 @@ export default function Home() {
           <div className="rounded-3xl border border-fuchsia-500/30 bg-gradient-to-r from-fuchsia-800/90 via-purple-900 to-gray-950 p-7 sm:p-9 shadow-xl">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <div className="max-w-2xl">
-                <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
-                  <FiRadio size={14} /> Cabine do DJ · PartyTune
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
+                    <FiRadio size={14} /> Cabine do DJ · PartyTune
+                  </span>
+                  {activeParty && (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Festa ativa · {activeParty.joinCode}
+                    </span>
+                  )}
+                </div>
                 <h2
                   id="partytune-hero-title"
                   className="mt-4 text-2xl sm:text-3xl font-bold text-white"
@@ -185,13 +219,27 @@ export default function Home() {
                   convidados sem exigir cadastro e aprove pedidos de músicas e
                   fotos da festa em tempo real.
                 </p>
+                {!spotifyLoading && !connected && (
+                  <p className="mt-3 text-xs text-amber-200">
+                    Spotify Premium desconectado.{" "}
+                    <Link
+                      to="/perfil"
+                      className="font-semibold text-white underline hover:text-fuchsia-200"
+                    >
+                      Conectar conta do DJ no perfil
+                    </Link>
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <Link
                   to="/sala"
                   className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 shadow-md transition hover:bg-gray-100"
                 >
-                  <FiHeadphones size={18} /> Abrir Sala da Festa
+                  <FiHeadphones size={18} />{" "}
+                  {activeParty
+                    ? "Voltar para a Sala da Festa"
+                    : "Abrir Sala da Festa"}
                 </Link>
                 <Link
                   to="/festa/entrar"

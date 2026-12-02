@@ -4,8 +4,8 @@ import { useRoomConnection } from "./useRoom";
 import { useRoomPlayback } from "./useRoomPlayback";
 
 export default function RoomProvider({ children }) {
-  const { isPartyTune } = useFrameworkInstance();
-  const room = useRoomConnection(isPartyTune);
+  const { isPartyTune, resolved } = useFrameworkInstance();
+  const room = useRoomConnection(resolved && isPartyTune);
   const playback = useRoomPlayback(room);
   return (
     <RoomContext.Provider value={{ ...room, ...playback }}>
