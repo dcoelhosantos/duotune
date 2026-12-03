@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Persists the shared queue, played tracks history, and playback snapshot for PartyTune rooms. */
+/** Persiste a fila compartilhada, histórico de faixas tocadas e snapshot de reprodução para salas PartyTune. */
 public class PartyTuneRoomStatePersistence implements RoomStatePersistence {
     private final PartyRoomRepository parties;
     private final PartyRoomPlayedTrackRepository playedTracks;

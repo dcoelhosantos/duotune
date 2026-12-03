@@ -92,7 +92,7 @@ public class PartyGuestSessionService {
                 session.partyCode(), session.joinedAt());
     }
 
-    /** Ends the guest session voluntarily; deleting an unknown token is harmless. */
+    /** Finaliza a sessão do convidado voluntariamente; deletar um token desconhecido é inofensivo. */
     public void leave(String accessToken) {
         if (accessToken == null || accessToken.isBlank()) return;
         GuestSession removed = sessions.remove(accessToken);
