@@ -117,7 +117,7 @@ const INSTANCES = {
       trackDedication: false,
       duoManagement: false,
       sharedPartnerPlaylists: false,
-      memoryAlbum: false,
+      memoryAlbum: true,
       finalQueuePlaylist: false,
       guestAccess: false,
     },
