@@ -4,6 +4,8 @@ import br.com.duotune.dto.FusionCreateRequest;
 import br.com.duotune.dto.PlaylistDetailsResponse;
 import br.com.duotune.dto.PlaylistRequest;
 import br.com.duotune.dto.PlaylistResponse;
+import br.com.duotune.dto.PlaylistUpdateRequest;
+import br.com.duotune.dto.PlaylistVisibilityRequest;
 import br.com.duotune.dto.TrackAddRequest;
 import br.com.duotune.service.PlaylistService;
 import jakarta.validation.Valid;
@@ -32,8 +34,10 @@ public class PlaylistController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PlaylistResponse>> getUserPlaylists(Principal principal) {
-        List<PlaylistResponse> playlists = playlistService.getUserPlaylists(principal.getName());
+    public ResponseEntity<List<PlaylistResponse>> getUserPlaylists(
+            @RequestParam(required = false) String visibility,
+            Principal principal) {
+        List<PlaylistResponse> playlists = playlistService.getUserPlaylists(principal.getName(), visibility);
         return ResponseEntity.ok(playlists);
     }
 
@@ -76,11 +80,19 @@ public class PlaylistController {
     @PutMapping("/{id}")
     public ResponseEntity<Void> updatePlaylist(
             @PathVariable Long id,
-            @RequestBody java.util.Map<String, String> payload,
+            @Valid @RequestBody PlaylistUpdateRequest request,
             Principal principal) {
 
-        playlistService.updatePlaylist(id, principal.getName(), payload.get("name"), payload.get("description"));
+        playlistService.updatePlaylist(id, principal.getName(), request.name(), request.description(), request.isPublic());
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/visibility")
+    public ResponseEntity<PlaylistResponse> updatePlaylistVisibility(
+            @PathVariable Long id,
+            @Valid @RequestBody PlaylistVisibilityRequest request,
+            Principal principal) {
+        return ResponseEntity.ok(playlistService.updatePlaylistVisibility(id, principal.getName(), request.isPublic()));
     }
 
     @PostMapping("/fusion")
@@ -96,5 +108,10 @@ public class PlaylistController {
     public ResponseEntity<List<PlaylistResponse>> getDuoPlaylists(Principal principal) {
         List<PlaylistResponse> playlists = playlistService.getDuoPlaylists(principal.getName());
         return ResponseEntity.ok(playlists);
+    }
+
+    @GetMapping("/group/list")
+    public ResponseEntity<List<PlaylistResponse>> getGroupPublicPlaylists(Principal principal) {
+        return ResponseEntity.ok(playlistService.getGroupPublicPlaylists(principal.getName()));
     }
 }
