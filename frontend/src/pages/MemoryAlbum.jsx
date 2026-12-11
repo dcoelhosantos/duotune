@@ -18,6 +18,7 @@ import { memoriesApi } from "../memories/api";
 import { spotifyApi } from "../spotify/api";
 import { useSpotify } from "../spotify/SpotifyContext";
 import PartyAlbumLibrary from "../partytune/PartyAlbumLibrary";
+import MultiTuneAlbumLibrary from "./MultiTuneAlbumLibrary";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -30,22 +31,30 @@ function formatDate(value) {
 }
 
 function MemoryAlbumHeading() {
-  const { brand, isPartyTune } = useFrameworkInstance();
+  const { brand, isPartyTune, isMultiTune } = useFrameworkInstance();
   return (
     <DuoPageHeading
-      eyebrow={isPartyTune ? "Histórico de Eventos do DJ" : "Nossa história"}
+      eyebrow={
+        isPartyTune
+          ? "Histórico de Eventos do DJ"
+          : isMultiTune
+            ? "Memórias do grupo"
+            : "Nossa história"
+      }
       title={isPartyTune ? "Álbuns das Festas" : brand.albumLabel}
       description={
         isPartyTune
           ? "Consulte os álbuns de todas as festas que você já realizou e reveja os registros aprovados de cada evento."
-          : "Fotos e músicas que contam a história de vocês."
+          : isMultiTune
+            ? "Guardem fotos especiais e conversem sobre cada lembrança."
+            : "Fotos e músicas que contam a história de vocês."
       }
     />
   );
 }
 
 export default function MemoryAlbum() {
-  const { isPartyTune } = useFrameworkInstance();
+  const { isPartyTune, isMultiTune } = useFrameworkInstance();
   const { playTrack, currentTrack, isPlaying, busy } = useSpotify();
   const [hasDuo, setHasDuo] = useState(
     () => Boolean(JSON.parse(localStorage.getItem("user") || "{}").duoId),
@@ -82,7 +91,7 @@ export default function MemoryAlbum() {
   }, []);
 
   useEffect(() => {
-    if (isPartyTune) return;
+    if (isPartyTune || isMultiTune) return;
     let active = true;
     memoriesApi()
       .then((data) => {
@@ -99,7 +108,7 @@ export default function MemoryAlbum() {
     return () => {
       active = false;
     };
-  }, [isPartyTune, markDuoInactive]);
+  }, [isMultiTune, isPartyTune, markDuoInactive]);
 
   const currentMemory = memories[currentIndex];
   const isCurrentTrackPlaying =
@@ -211,12 +220,16 @@ export default function MemoryAlbum() {
     navigateTo(nextIndex);
   }
 
-  if (!isPartyTune && loading) {
+  if (!isPartyTune && !isMultiTune && loading) {
     return <p className="p-8 text-gray-400">Carregando álbum de memórias...</p>;
   }
 
   if (isPartyTune) {
     return <PartyAlbumLibrary />;
+  }
+
+  if (isMultiTune) {
+    return <MultiTuneAlbumLibrary />;
   }
 
   if (!hasDuo) {
