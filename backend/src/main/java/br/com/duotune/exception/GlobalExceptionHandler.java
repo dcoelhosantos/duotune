@@ -48,10 +48,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         int status = switch (error.getCode()) {
             case "USER_NOT_FOUND" -> request.getRequestURI().startsWith("/api/v1/rooms/") ? 400 : 404;
             case "INVITATION_NOT_FOUND", "PLAYLIST_NOT_FOUND", "PARTY_NOT_FOUND", "TRACK_REQUEST_NOT_FOUND",
-                    "GROUP_NOT_FOUND", "GROUP_INVITE_NOT_FOUND" -> 404;
+                    "GROUP_NOT_FOUND", "GROUP_INVITE_NOT_FOUND", "MULTITUNE_ALBUM_NOT_FOUND",
+                    "MULTITUNE_PHOTO_NOT_FOUND" -> 404;
             case "PARTY_ALREADY_ACTIVE", "PARTY_CLOSED", "PARTY_FULL", "TRACK_REQUEST_ALREADY_PENDING",
                     "TRACK_REQUEST_ALREADY_MODERATED", "ALREADY_IN_GROUP", "GROUP_FULL", "GROUP_CLOSED",
-                    "GROUP_INVITE_EXPIRED", "GROUP_MIN_PARTICIPANTS_NOT_MET" -> 409;
+                    "GROUP_INVITE_EXPIRED", "GROUP_MIN_PARTICIPANTS_NOT_MET", "FEATURE_NOT_SUPPORTED" -> 409;
             case "GUEST_SESSION_INVALID", "GUEST_SESSION_EXPIRED" -> 401;
             case "INVALID_INVITATION", "UNAUTHORIZED_ACTION", "NOT_GROUP_MEMBER" -> 403;
             case "SELF_INVITATION", "INVALID_OPERATION" -> 400;
