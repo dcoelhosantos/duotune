@@ -5,7 +5,7 @@ import { playlistApi } from "../playlists/api";
 import { useRoom } from "./RoomContext";
 
 export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
-  const { features, isPartyTune } = useFrameworkInstance();
+  const { features, isPartyTune, isMultiTune } = useFrameworkInstance();
   const { addPlaylist, playbackBusy, playbackError, status, snapshot } =
     useRoom();
   const dialog = useRef(null);
@@ -43,7 +43,11 @@ export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
           playlistApi("", { signal: abort.signal }),
           features.sharedPartnerPlaylists
             ? playlistApi("/duo/list", { signal: abort.signal })
-            : Promise.resolve([]),
+            : features.publicPrivatePlaylists
+              ? playlistApi("/group/list", { signal: abort.signal }).catch(
+                  () => [],
+                )
+              : Promise.resolve([]),
         ]).then(([mine, partner]) => {
           if (!abort.signal.aborted) setLists({ mine, partner });
         });
@@ -52,7 +56,12 @@ export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
         setError(err.message || "Não foi possível carregar as playlists.");
     });
     return () => abort.abort();
-  }, [chosen, attempt, features.sharedPartnerPlaylists]);
+  }, [
+    chosen,
+    attempt,
+    features.sharedPartnerPlaylists,
+    features.publicPrivatePlaylists,
+  ]);
 
   function choose(playlist) {
     setChosen(playlist);
@@ -123,7 +132,9 @@ export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
                   : "Escolha as músicas que vocês querem ouvir."
                 : isPartyTune
                   ? "Escolha uma playlist da sua Biblioteca para carregar na festa."
-                  : "Escolha uma playlist sua ou do seu Duo."}
+                  : isMultiTune
+                    ? "Escolha uma playlist sua ou uma playlist pública do seu grupo."
+                    : "Escolha uma playlist sua ou do seu Duo."}
             </p>
           </div>
           <button
@@ -222,7 +233,9 @@ export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
             <p className="text-sm text-gray-400">
               {isPartyTune
                 ? "Você ainda não possui playlists na sua Biblioteca."
-                : "Vocês ainda não possuem playlists no DuoTune."}
+                : isMultiTune
+                  ? "Você ainda não possui playlists nem há playlists públicas disponíveis no grupo."
+                  : "Vocês ainda não possuem playlists no DuoTune."}
             </p>
           ) : (
             <div className="space-y-6">
@@ -230,7 +243,9 @@ export default function RoomPlaylists({ onClose, initialPlaylist = null }) {
                 ["Minhas playlists", lists.mine],
                 ...(features.sharedPartnerPlaylists
                   ? [["Playlists do meu Duo", lists.partner]]
-                  : []),
+                  : features.publicPrivatePlaylists
+                    ? [["Playlists públicas do grupo", lists.partner]]
+                    : []),
               ].map(
                 ([title, items]) =>
                   items.length > 0 && (
