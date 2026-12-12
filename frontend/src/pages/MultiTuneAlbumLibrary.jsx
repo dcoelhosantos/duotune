@@ -20,6 +20,14 @@ import {
 } from "../multituneMemoryAlbumsApi";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const GROUP_UNAVAILABLE_CODES = new Set([
+  "GROUP_NOT_FOUND",
+  "GROUP_MIN_PARTICIPANTS_NOT_MET",
+]);
+
+function isGroupUnavailableError(error) {
+  return GROUP_UNAVAILABLE_CODES.has(error?.code);
+}
 
 function formatDate(value) {
   if (!value) return "Data indisponível";
@@ -74,20 +82,18 @@ function AlbumCard({ album, onOpen }) {
 function PhotoConversation({ albumId, photo }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
-  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isOpen || loaded) return undefined;
+    if (!isOpen) return undefined;
     const controller = new AbortController();
     listMultiTunePhotoMessages(albumId, photo.id, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
           setMessages(items || []);
-          setLoaded(true);
         }
       })
       .catch((requestError) => {
@@ -99,7 +105,7 @@ function PhotoConversation({ albumId, photo }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [albumId, isOpen, loaded, photo.id]);
+  }, [albumId, isOpen, photo.id]);
 
   async function sendMessage(event) {
     event.preventDefault();
@@ -115,7 +121,6 @@ function PhotoConversation({ albumId, photo }) {
       );
       setMessages((items) => [...items, created]);
       setDraft("");
-      setLoaded(true);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -263,20 +268,30 @@ export default function MultiTuneAlbumLibrary() {
   const [showAlbumForm, setShowAlbumForm] = useState(false);
   const [albumName, setAlbumName] = useState("");
   const [error, setError] = useState("");
+  const [groupUnavailable, setGroupUnavailable] = useState(false);
   const [notice, setNotice] = useState("");
   const [albumReload, setAlbumReload] = useState(0);
   const [photoReload, setPhotoReload] = useState(0);
   const photoInputRef = useRef(null);
+  const activeAlbumIdRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
     listMultiTuneAlbums(controller.signal)
       .then((items) => {
-        if (!controller.signal.aborted) setAlbums(items || []);
+        if (!controller.signal.aborted) {
+          setAlbums(items || []);
+          setError("");
+          setGroupUnavailable(false);
+        }
       })
       .catch((requestError) => {
         if (!controller.signal.aborted && requestError.name !== "AbortError") {
           setError(requestError.message);
+          if (isGroupUnavailableError(requestError)) {
+            setGroupUnavailable(true);
+            setShowAlbumForm(false);
+          }
         }
       })
       .finally(() => {
@@ -296,6 +311,10 @@ export default function MultiTuneAlbumLibrary() {
       .catch((requestError) => {
         if (!controller.signal.aborted && requestError.name !== "AbortError") {
           setError(requestError.message);
+          if (isGroupUnavailableError(requestError)) {
+            setGroupUnavailable(true);
+            setShowAlbumForm(false);
+          }
         }
       })
       .finally(() => {
@@ -305,6 +324,7 @@ export default function MultiTuneAlbumLibrary() {
   }, [photoReload, selectedAlbum]);
 
   function openAlbum(album) {
+    activeAlbumIdRef.current = album.id;
     setPhotos([]);
     setLoadingPhotos(true);
     setError("");
@@ -321,7 +341,9 @@ export default function MultiTuneAlbumLibrary() {
     setNotice("");
     try {
       const created = await createMultiTuneAlbum(name);
-      setAlbums((items) => [created, ...items]);
+      activeAlbumIdRef.current = created.id;
+      setGroupUnavailable(false);
+      setAlbums((items) => [...items, created]);
       setAlbumName("");
       setShowAlbumForm(false);
       setPhotos([]);
@@ -330,6 +352,10 @@ export default function MultiTuneAlbumLibrary() {
       setNotice("Álbum criado. Agora vocês podem adicionar fotos.");
     } catch (requestError) {
       setError(requestError.message);
+      if (isGroupUnavailableError(requestError)) {
+        setGroupUnavailable(true);
+        setShowAlbumForm(false);
+      }
     } finally {
       setSavingAlbum(false);
     }
@@ -339,6 +365,7 @@ export default function MultiTuneAlbumLibrary() {
     const image = event.target.files?.[0];
     event.target.value = "";
     if (!image || !selectedAlbum || uploadingPhoto) return;
+    const albumId = selectedAlbum.id;
     const isSupportedImage =
       ["image/jpeg", "image/png"].includes(image.type) ||
       /\.(jpe?g|png)$/i.test(image.name);
@@ -355,17 +382,30 @@ export default function MultiTuneAlbumLibrary() {
     setError("");
     setNotice("");
     try {
-      const created = await uploadMultiTuneAlbumPhoto(selectedAlbum.id, image);
-      setPhotos((items) => [...items, created]);
-      setNotice("Foto adicionada ao álbum.");
+      const created = await uploadMultiTuneAlbumPhoto(albumId, image);
+      if (activeAlbumIdRef.current === albumId) {
+        setPhotos((items) =>
+          items.some((photo) => photo.id === created.id)
+            ? items
+            : [...items, created],
+        );
+        setNotice("Foto adicionada ao álbum.");
+      }
     } catch (requestError) {
-      setError(requestError.message);
+      if (activeAlbumIdRef.current === albumId) {
+        setError(requestError.message);
+        if (isGroupUnavailableError(requestError)) {
+          setGroupUnavailable(true);
+          setShowAlbumForm(false);
+        }
+      }
     } finally {
       setUploadingPhoto(false);
     }
   }
 
   function returnToAlbums() {
+    activeAlbumIdRef.current = null;
     setPhotos([]);
     setLoadingPhotos(false);
     setSelectedAlbum(null);
@@ -390,17 +430,20 @@ export default function MultiTuneAlbumLibrary() {
             <FiArrowLeft aria-hidden="true" /> Voltar aos álbuns
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setShowAlbumForm((show) => !show);
-              setError("");
-            }}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-fuchsia-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400"
-          >
-            {showAlbumForm ? <FiX aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
-            {showAlbumForm ? "Cancelar" : "Criar álbum"}
-          </button>
+          !groupUnavailable && (
+            <button
+              type="button"
+              disabled={loadingAlbums}
+              onClick={() => {
+                setShowAlbumForm((show) => !show);
+                setError("");
+              }}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-fuchsia-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400 disabled:cursor-wait disabled:opacity-50"
+            >
+              {showAlbumForm ? <FiX aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+              {showAlbumForm ? "Cancelar" : "Criar álbum"}
+            </button>
+          )
         )}
       </header>
 
@@ -447,7 +490,7 @@ export default function MultiTuneAlbumLibrary() {
         </p>
       )}
 
-      {!selectedAlbum && showAlbumForm && (
+      {!selectedAlbum && !groupUnavailable && showAlbumForm && (
         <form
           onSubmit={submitAlbum}
           className="space-y-4 rounded-2xl border border-gray-800 bg-gray-950 p-5"
