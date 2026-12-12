@@ -7,8 +7,10 @@ public record PlaylistDetailsResponse(
     Long id,
     String name,
     Boolean isFusion,
+    Boolean isPublic,
     OffsetDateTime createdAt,
     List<PlaylistTrackResponse> tracks,
     String description,
-    Long ownerId
+    Long ownerId,
+    String ownerName
 ) {}

@@ -162,3 +162,6 @@ BEGIN
     END IF;
 END;
 $$;;
+
+-- Adiciona controle de visibilidade (pública/privada) preservando playlists existentes como públicas.
+ALTER TABLE IF EXISTS playlists ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;;

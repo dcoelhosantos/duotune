@@ -21,6 +21,9 @@ public class Playlist {
     @Column(name = "is_fusion", nullable = false)
     private Boolean isFusion = false;
 
+    @Column(name = "is_public", nullable = false)
+    private Boolean isPublic = true;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -68,6 +71,14 @@ public class Playlist {
 
     public void setIsFusion(Boolean isFusion) {
         this.isFusion = isFusion;
+    }
+
+    public Boolean getIsPublic() {
+        return isPublic;
+    }
+
+    public void setIsPublic(Boolean isPublic) {
+        this.isPublic = isPublic == null ? Boolean.TRUE : isPublic;
     }
 
     public OffsetDateTime getCreatedAt() {

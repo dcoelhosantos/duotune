@@ -8,19 +8,24 @@ import br.com.duotune.dto.PlaylistTrackResponse;
 import br.com.duotune.dto.TrackAddRequest;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.model.Duo;
+import br.com.duotune.model.MultiTuneGroup;
 import br.com.duotune.model.Playlist;
 import br.com.duotune.model.PlaylistTrack;
 import br.com.duotune.model.User;
 import br.com.duotune.model.TrackMetadata;
+import br.com.duotune.repository.MultiTuneGroupRepository;
 import br.com.duotune.repository.TrackMetadataRepository;
 import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.PlaylistRepository;
 import br.com.duotune.repository.PlaylistTrackRepository;
 import br.com.duotune.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -30,16 +35,36 @@ public class PlaylistService {
     private final PlaylistTrackRepository playlistTrackRepository;
     private final UserRepository userRepository;
     private final DuoRepository duoRepository;
+    private final MultiTuneGroupRepository multiTuneGroupRepository;
     private final TrackMetadataRepository metadata;
+    private final String frameworkInstance;
 
+    @Autowired
     public PlaylistService(PlaylistRepository playlistRepository, PlaylistTrackRepository playlistTrackRepository,
             UserRepository userRepository, DuoRepository duoRepository,
-            TrackMetadataRepository metadata) {
+            MultiTuneGroupRepository multiTuneGroupRepository, TrackMetadataRepository metadata,
+            @Value("${framework.instance:duotune}") String frameworkInstance) {
         this.playlistRepository = playlistRepository;
         this.playlistTrackRepository = playlistTrackRepository;
         this.userRepository = userRepository;
         this.duoRepository = duoRepository;
+        this.multiTuneGroupRepository = multiTuneGroupRepository;
         this.metadata = metadata;
+        this.frameworkInstance = frameworkInstance == null ? "duotune" : frameworkInstance.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public PlaylistService(PlaylistRepository playlistRepository, PlaylistTrackRepository playlistTrackRepository,
+            UserRepository userRepository, DuoRepository duoRepository,
+            TrackMetadataRepository metadata) {
+        this(playlistRepository, playlistTrackRepository, userRepository, duoRepository, null, metadata, "duotune");
+    }
+
+    private boolean isDuoTune() {
+        return "duotune".equals(frameworkInstance);
+    }
+
+    private boolean isMultiTune() {
+        return "multitune".equals(frameworkInstance);
     }
 
     private Long savedDuration(String id) {
@@ -60,6 +85,7 @@ public class PlaylistService {
         playlist.setUser(user);
         playlist.setName(request.name() != null ? request.name().trim() : "Playlist Sem Nome");
         playlist.setIsFusion(false);
+        playlist.setIsPublic(request.isPublic() == null ? Boolean.TRUE : request.isPublic());
 
         Playlist saved = playlistRepository.save(playlist);
 
@@ -68,9 +94,25 @@ public class PlaylistService {
 
     @Transactional(readOnly = true)
     public List<PlaylistResponse> getUserPlaylists(String email) {
-        User user = getAuthenticatedUser(email);
+        return getUserPlaylists(email, null);
+    }
 
-        return playlistResponses(playlistRepository.findAllByUserIdOrderByCreatedAtDesc(user.getId()));
+    @Transactional(readOnly = true)
+    public List<PlaylistResponse> getUserPlaylists(String email, String visibility) {
+        User user = getAuthenticatedUser(email);
+        if (visibility == null || visibility.isBlank() || "all".equalsIgnoreCase(visibility.trim())) {
+            return playlistResponses(playlistRepository.findAllByUserIdOrderByCreatedAtDesc(user.getId()));
+        }
+        String normalized = visibility.trim().toLowerCase(Locale.ROOT);
+        if ("public".equals(normalized)) {
+            return playlistResponses(
+                    playlistRepository.findAllByUserIdAndIsPublicOrderByCreatedAtDesc(user.getId(), Boolean.TRUE));
+        }
+        if ("private".equals(normalized)) {
+            return playlistResponses(
+                    playlistRepository.findAllByUserIdAndIsPublicOrderByCreatedAtDesc(user.getId(), Boolean.FALSE));
+        }
+        throw new BusinessException("INVALID_DATA", "Filtro de visibilidade inválido. Use all, public ou private.");
     }
 
     @Transactional
@@ -119,27 +161,37 @@ public class PlaylistService {
         Playlist playlist = playlistRepository.findById(playlistId)
                 .orElseThrow(() -> new BusinessException("PLAYLIST_NOT_FOUND", "Playlist não encontrada."));
 
-        // Validação de segurança: apenas o dono ou o parceiro de Duo podem ver a
-        // playlist
+        // Validação de segurança:
+        // - Dono sempre acessa (pública ou privada).
+        // - No MultiTune, membros do mesmo grupo ativo (3–10) acessam apenas playlists públicas.
+        // - No DuoTune, o parceiro do Duo ativo acessa as playlists do par.
         boolean isOwner = playlist.getUser().getId().equals(user.getId());
-        boolean isDuo = false;
+        boolean canViewShared = false;
 
         if (!isOwner) {
-            Optional<Duo> activeDuoOpt = duoRepository.findActiveDuoByUserId(user.getId());
+            if (isMultiTune() && multiTuneGroupRepository != null) {
+                if (Boolean.TRUE.equals(playlist.getIsPublic())) {
+                    canViewShared = multiTuneGroupRepository.findActiveByMemberUserId(user.getId())
+                            .map(group -> group.containsUser(playlist.getUser().getId()))
+                            .orElse(false);
+                }
+            } else if (isDuoTune()) {
+                Optional<Duo> activeDuoOpt = duoRepository.findActiveDuoByUserId(user.getId());
 
-            if (activeDuoOpt.isPresent()) {
-                Duo activeDuo = activeDuoOpt.get();
-                Long partnerId = activeDuo.getUser1().getId().equals(user.getId())
-                        ? activeDuo.getUser2().getId()
-                        : activeDuo.getUser1().getId();
+                if (activeDuoOpt.isPresent()) {
+                    Duo activeDuo = activeDuoOpt.get();
+                    Long partnerId = activeDuo.getUser1().getId().equals(user.getId())
+                            ? activeDuo.getUser2().getId()
+                            : activeDuo.getUser1().getId();
 
-                if (playlist.getUser().getId().equals(partnerId)) {
-                    isDuo = true;
+                    if (playlist.getUser().getId().equals(partnerId)) {
+                        canViewShared = true;
+                    }
                 }
             }
         }
 
-        if (!isOwner && !isDuo) {
+        if (!isOwner && !canViewShared) {
             throw new BusinessException("UNAUTHORIZED_ACTION", "Você não tem permissão para acessar esta playlist.");
         }
 
@@ -160,10 +212,12 @@ public class PlaylistService {
                 playlist.getId(),
                 playlist.getName(),
                 playlist.getIsFusion(),
+                playlist.getIsPublic() == null ? Boolean.TRUE : playlist.getIsPublic(),
                 playlist.getCreatedAt(),
                 trackResponses,
                 playlist.getDescription(),
-                playlist.getUser().getId());
+                playlist.getUser().getId(),
+                playlist.getUser().getName());
     }
 
     @Transactional
@@ -204,6 +258,11 @@ public class PlaylistService {
 
     @Transactional
     public void updatePlaylist(Long playlistId, String email, String newName, String newDescription) {
+        updatePlaylist(playlistId, email, newName, newDescription, null);
+    }
+
+    @Transactional
+    public void updatePlaylist(Long playlistId, String email, String newName, String newDescription, Boolean isPublic) {
         User user = getAuthenticatedUser(email);
 
         Playlist playlist = playlistRepository.findById(playlistId)
@@ -218,7 +277,30 @@ public class PlaylistService {
         }
 
         playlist.setDescription(newDescription != null ? newDescription.trim() : null);
+        if (isPublic != null) {
+            playlist.setIsPublic(isPublic);
+        }
         playlistRepository.save(playlist);
+    }
+
+    @Transactional
+    public PlaylistResponse updatePlaylistVisibility(Long playlistId, String email, Boolean isPublic) {
+        if (isPublic == null) {
+            throw new BusinessException("INVALID_DATA", "Informe se a playlist é pública ou privada.");
+        }
+        User user = getAuthenticatedUser(email);
+
+        Playlist playlist = playlistRepository.findById(playlistId)
+                .orElseThrow(() -> new BusinessException("PLAYLIST_NOT_FOUND", "Playlist não encontrada."));
+
+        if (!playlist.getUser().getId().equals(user.getId())) {
+            throw new BusinessException("UNAUTHORIZED_ACTION",
+                    "Você não tem permissão para alterar a visibilidade desta playlist.");
+        }
+
+        playlist.setIsPublic(isPublic);
+        Playlist saved = playlistRepository.save(playlist);
+        return playlistResponses(List.of(saved)).get(0);
     }
 
     @Transactional
@@ -278,6 +360,10 @@ public class PlaylistService {
 
     @Transactional(readOnly = true)
     public List<PlaylistResponse> getDuoPlaylists(String email) {
+        if (!isDuoTune()) {
+            throw new BusinessException("UNAUTHORIZED_ACTION",
+                    "As playlists do Duo estão disponíveis apenas no DuoTune.");
+        }
         User currentUser = getAuthenticatedUser(email);
 
         // 1. Busca o relacionamento ativo olhando para user1 e user2 simultaneamente
@@ -297,6 +383,32 @@ public class PlaylistService {
         // 3. Busca e retorna as playlists do amigo
         return playlistResponses(playlistRepository.findAllByUserIdOrderByCreatedAtDesc(partnerId));
     }
+
+    @Transactional(readOnly = true)
+    public List<PlaylistResponse> getGroupPublicPlaylists(String email) {
+        User currentUser = getAuthenticatedUser(email);
+        if (!isMultiTune() || multiTuneGroupRepository == null) {
+            return List.of();
+        }
+
+        Optional<MultiTuneGroup> activeGroupOpt = multiTuneGroupRepository.findActiveByMemberUserId(currentUser.getId());
+        if (activeGroupOpt.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> otherMemberIds = activeGroupOpt.get().getMembers().stream()
+                .map(member -> member.getUser().getId())
+                .filter(memberId -> !memberId.equals(currentUser.getId()))
+                .distinct()
+                .toList();
+        if (otherMemberIds.isEmpty()) {
+            return List.of();
+        }
+
+        return playlistResponses(
+                playlistRepository.findAllByUserIdInAndIsPublicTrueOrderByCreatedAtDesc(otherMemberIds));
+    }
+
     private List<PlaylistResponse> playlistResponses(List<Playlist> playlists) {
         if (playlists.isEmpty()) return List.of();
         var covers = new java.util.HashMap<Long, String>();
