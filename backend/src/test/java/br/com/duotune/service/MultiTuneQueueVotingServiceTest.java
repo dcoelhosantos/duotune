@@ -209,28 +209,19 @@ class MultiTuneQueueVotingServiceTest {
     }
 
     @Test
-    void memberCanChangeVoteBeforeResolution() {
+    void rejectsSecondVoteFromSameMember() {
         MultiTuneTrackProposal proposal = proposal(103L, group, ana);
         MultiTuneTrackVote biaVote = new MultiTuneTrackVote(proposal, bia, TrackVoteChoice.REJECT, NOW);
-        List<MultiTuneTrackVote> storedVotes = List.of(
-                new MultiTuneTrackVote(proposal, ana, TrackVoteChoice.APPROVE, NOW),
-                biaVote);
 
         when(proposals.findByIdForUpdate(103L)).thenReturn(Optional.of(proposal));
         when(votes.findByProposal_IdAndUser_Id(103L, bia.getId())).thenReturn(Optional.of(biaVote));
-        when(votes.saveAndFlush(biaVote)).thenReturn(biaVote);
-        when(votes.findByProposal_Id(103L)).thenReturn(storedVotes);
-        when(roomService.onlineMemberCount(participantGroup)).thenReturn(3);
-        when(proposals.transitionStatus(103L, TrackProposalStatus.PENDING, TrackProposalStatus.APPROVED, NOW))
-                .thenReturn(1);
 
-        TrackProposalInfo updated = service.vote(bia.getEmail(), 103L, new CastTrackVoteRequest(TrackVoteChoice.APPROVE));
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.vote(bia.getEmail(), 103L, new CastTrackVoteRequest(TrackVoteChoice.APPROVE)));
 
-        assertEquals(TrackProposalStatus.APPROVED, updated.status());
-        assertEquals(2, updated.approveCount());
-        assertEquals(0, updated.rejectCount());
-        assertEquals(TrackVoteChoice.APPROVE, updated.myVote());
-        verify(roomService).enqueueVotedTrack(eq(participantGroup), any(), eq(ana.getId()));
+        assertEquals("TRACK_VOTE_ALREADY_CAST", error.getCode());
+        verify(votes, never()).saveAndFlush(any());
+        verify(roomService, never()).enqueueVotedTrack(any(), any(), any());
     }
 
     @Test

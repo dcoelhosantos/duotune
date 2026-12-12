@@ -60,9 +60,4 @@ public class MultiTuneTrackVote {
     public User getUser() { return user; }
     public TrackVoteChoice getChoice() { return choice; }
     public Instant getVotedAt() { return votedAt; }
-
-    public void updateChoice(TrackVoteChoice choice, Instant votedAt) {
-        this.choice = choice;
-        this.votedAt = votedAt;
-    }
 }

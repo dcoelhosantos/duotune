@@ -167,14 +167,10 @@ public class MultiTuneQueueVotingService {
         }
 
         Instant now = clock.instant();
-        MultiTuneTrackVote existing = votes.findByProposal_IdAndUser_Id(proposal.getId(), currentUser.getId())
-                .orElse(null);
-        if (existing != null) {
-            existing.updateChoice(payload.choice(), now);
-            votes.saveAndFlush(existing);
-        } else {
-            votes.saveAndFlush(new MultiTuneTrackVote(proposal, currentUser, payload.choice(), now));
+        if (votes.findByProposal_IdAndUser_Id(proposal.getId(), currentUser.getId()).isPresent()) {
+            throw new BusinessException("TRACK_VOTE_ALREADY_CAST", "Você já votou nesta proposta.");
         }
+        votes.saveAndFlush(new MultiTuneTrackVote(proposal, currentUser, payload.choice(), now));
 
         List<MultiTuneTrackVote> allVotes = votes.findByProposal_Id(proposal.getId());
         int approveCount = countVotes(allVotes, activeGroup, TrackVoteChoice.APPROVE);
