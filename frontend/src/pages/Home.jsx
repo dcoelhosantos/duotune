@@ -4,12 +4,14 @@ import {
   FiPlus,
   FiUserPlus,
   FiGift,
+  FiGlobe,
   FiArrowRight,
   FiX,
   FiPlay,
   FiHeadphones,
   FiHeart,
   FiImage,
+  FiLock,
   FiUsers,
   FiRadio,
 } from "react-icons/fi";
@@ -22,8 +24,9 @@ import { getCurrentMultiTuneGroup } from "../multitune/groupApi";
 import { getActiveParty } from "../partytune/partyApi";
 import { useSpotify } from "../spotify/SpotifyContext";
 
-const PlaylistCard = ({ pl }) => {
+const PlaylistCard = ({ pl, showVisibility = false, showOwner = false }) => {
   const [failedCover, setFailedCover] = useState(null);
+  const isPrivate = pl.isPublic === false;
   return (
     <Link
       to={`/playlist/${pl.id}`}
@@ -44,11 +47,35 @@ const PlaylistCard = ({ pl }) => {
             className="text-gray-600 group-hover:text-fuchsia-500 transition-colors"
           />
         )}
+        {showVisibility && (
+          <span
+            className={`absolute top-2 right-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+              isPrivate
+                ? "border-amber-400/40 bg-gray-950/85 text-amber-200"
+                : "border-emerald-400/40 bg-gray-950/85 text-emerald-200"
+            }`}
+          >
+            {isPrivate ? (
+              <>
+                <FiLock size={10} aria-hidden="true" /> Privada
+              </>
+            ) : (
+              <>
+                <FiGlobe size={10} aria-hidden="true" /> Pública
+              </>
+            )}
+          </span>
+        )}
       </div>
       <h3 className="font-semibold truncate" title={pl.name}>
         {pl.name}
       </h3>
-      <p className="text-sm text-gray-400 truncate mt-1">
+      {showOwner && pl.ownerName && (
+        <p className="text-xs text-fuchsia-300/90 truncate mt-1">
+          Por {pl.ownerName}
+        </p>
+      )}
+      <p className="text-xs text-gray-400 truncate mt-1">
         Criada em {new Date(pl.createdAt).toLocaleDateString("pt-BR")}
       </p>
     </Link>
@@ -69,8 +96,12 @@ export default function Home() {
 
   const [apiPlaylists, setApiPlaylists] = useState([]);
   const [duoPlaylists, setDuoPlaylists] = useState([]);
+  const [groupPlaylists, setGroupPlaylists] = useState([]);
+  const [visibilityFilter, setVisibilityFilter] = useState("all");
+  const [playlistReload, setPlaylistReload] = useState(0);
   const [activeParty, setActiveParty] = useState(null);
   const [currentGroup, setCurrentGroup] = useState(null);
+  const [loadingGroupPlaylists, setLoadingGroupPlaylists] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -128,44 +159,51 @@ export default function Home() {
     }
   };
 
-  const fetchPlaylistsManually = async () => {
+  const handleVisibilityFilterChange = (nextFilter) => {
+    if (nextFilter === visibilityFilter) return;
     setLoading(true);
-    try {
-      const data = await playlistApi("");
-      setApiPlaylists(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    setError("");
+    setVisibilityFilter(nextFilter);
   };
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const query = features.publicPrivatePlaylists
+      ? `?visibility=${visibilityFilter}`
+      : "";
 
     Promise.all([
-      playlistApi(""),
+      playlistApi(query, { signal: controller.signal }),
       features.sharedPartnerPlaylists && hasDuo
-        ? playlistApi("/duo/list").catch(() => [])
+        ? playlistApi("/duo/list", { signal: controller.signal }).catch(() => [])
         : Promise.resolve([]),
     ])
       .then(([myData, duoData]) => {
-        if (active) {
-          setApiPlaylists(myData);
-          setDuoPlaylists(duoData);
+        if (!controller.signal.aborted) {
+          setApiPlaylists(myData || []);
+          setDuoPlaylists(duoData || []);
+          setError("");
         }
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (!controller.signal.aborted && err.name !== "AbortError") {
+          setError(err.message);
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [features.sharedPartnerPlaylists, hasDuo]);
+  }, [
+    features.sharedPartnerPlaylists,
+    features.publicPrivatePlaylists,
+    hasDuo,
+    visibilityFilter,
+    playlistReload,
+  ]);
 
   useEffect(() => {
     if (!isPartyTune) return;
@@ -199,11 +237,23 @@ export default function Home() {
     function loadCurrentGroup() {
       controller?.abort();
       controller = new AbortController();
-      getCurrentMultiTuneGroup(controller.signal)
-        .then((group) => {
-          if (active) setCurrentGroup(group);
+      Promise.all([
+        getCurrentMultiTuneGroup(controller.signal).catch(() => null),
+        features.publicPrivatePlaylists
+          ? playlistApi("/group/list", { signal: controller.signal }).catch(
+              () => [],
+            )
+          : Promise.resolve([]),
+      ])
+        .then(([group, sharedPlaylists]) => {
+          if (active) {
+            setCurrentGroup(group);
+            setGroupPlaylists(sharedPlaylists || []);
+          }
         })
-        .catch(() => {});
+        .finally(() => {
+          if (active) setLoadingGroupPlaylists(false);
+        });
     }
 
     loadCurrentGroup();
@@ -213,7 +263,7 @@ export default function Home() {
       controller?.abort();
       window.removeEventListener("multitune-group-updated", loadCurrentGroup);
     };
-  }, [isMultiTune, resolved]);
+  }, [isMultiTune, resolved, features.publicPrivatePlaylists]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
@@ -531,23 +581,142 @@ export default function Home() {
           </button>
         </div>
 
+        {features.publicPrivatePlaylists && (
+          <div
+            role="group"
+            aria-label="Filtrar minhas playlists por visibilidade"
+            className="mb-6 flex flex-wrap items-center gap-2"
+          >
+            {[
+              { id: "all", label: "Todas", icon: null },
+              { id: "public", label: "Públicas", icon: FiGlobe },
+              { id: "private", label: "Privadas", icon: FiLock },
+            ].map((option) => {
+              const Icon = option.icon;
+              const active = visibilityFilter === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleVisibilityFilterChange(option.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "border-fuchsia-500 bg-fuchsia-600 text-white"
+                      : "border-gray-800 bg-gray-950/70 text-gray-300 hover:border-gray-700 hover:text-white"
+                  }`}
+                >
+                  {Icon && <Icon size={13} aria-hidden="true" />}
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {error && <p className="text-red-400 mb-4">{error}</p>}
 
         {loading ? (
           <p className="text-gray-400">Carregando suas playlists...</p>
         ) : apiPlaylists.length === 0 ? (
           <p className="text-gray-500 text-sm">
-            Você ainda não tem nenhuma playlist. Clique no botão acima para
-            criar a primeira!
+            {features.publicPrivatePlaylists && visibilityFilter === "public"
+              ? "Você ainda não tem nenhuma playlist pública."
+              : features.publicPrivatePlaylists &&
+                  visibilityFilter === "private"
+                ? "Você ainda não tem nenhuma playlist privada."
+                : "Você ainda não tem nenhuma playlist. Clique no botão acima para criar a primeira!"}
           </p>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-6">
             {apiPlaylists.map((pl) => (
-              <PlaylistCard key={pl.id} pl={pl} />
+              <PlaylistCard
+                key={pl.id}
+                pl={pl}
+                showVisibility={features.publicPrivatePlaylists}
+              />
             ))}
           </div>
         )}
       </section>
+
+      {features.publicPrivatePlaylists && (
+        <section
+          aria-labelledby="group-playlists-title"
+          className="border-t border-gray-800 pt-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400">
+                Seu Grupo
+              </p>
+              <h2
+                id="group-playlists-title"
+                className="text-2xl font-semibold tracking-tight"
+              >
+                Playlists Públicas do Grupo
+              </h2>
+              <p className="mt-2 text-sm text-gray-400">
+                Explore as playlists que os outros integrantes do seu grupo
+                deixaram públicas.
+              </p>
+            </div>
+          </div>
+
+          {loadingGroupPlaylists ? (
+            <p className="text-gray-400">
+              Carregando playlists públicas do grupo...
+            </p>
+          ) : !currentGroup ? (
+            <div className="flex flex-col items-start gap-4 text-gray-400 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
+              <p>
+                Você ainda não participa de um grupo MultiTune. Crie ou entre em
+                um grupo (3 a 10 participantes) para explorar as playlists
+                públicas dos seus amigos.
+              </p>
+              <Link
+                to="/grupo"
+                className="inline-flex items-center gap-2 font-semibold text-fuchsia-300 hover:text-fuchsia-200"
+              >
+                <FiUsers /> Ir para Meu Grupo
+              </Link>
+            </div>
+          ) : !currentGroup.ready ? (
+            <div className="flex flex-col items-start gap-4 text-gray-400 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
+              <p>
+                Seu grupo{" "}
+                <strong className="text-white">{currentGroup.name}</strong>{" "}
+                ainda está em formação ({currentGroup.participantsCount}/
+                {currentGroup.minParticipants}). Assim que atingir{" "}
+                {currentGroup.minParticipants} integrantes, as playlists
+                públicas do grupo aparecerão aqui.
+              </p>
+              <Link
+                to="/grupo"
+                className="inline-flex items-center gap-2 font-semibold text-fuchsia-300 hover:text-fuchsia-200"
+              >
+                <FiUsers /> Ver convite do grupo
+              </Link>
+            </div>
+          ) : groupPlaylists.length === 0 ? (
+            <div className="text-gray-400 text-sm bg-gray-900/50 p-6 rounded-xl border border-gray-800 border-dashed">
+              Nenhum outro integrante do seu grupo tem playlists públicas no
+              momento.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+              {groupPlaylists.map((pl) => (
+                <PlaylistCard
+                  key={`group-${pl.id}`}
+                  pl={pl}
+                  showVisibility
+                  showOwner
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {features.sharedPartnerPlaylists && (
         <section
@@ -605,7 +774,9 @@ export default function Home() {
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => {
             setShowCreateModal(false);
-            fetchPlaylistsManually();
+            setLoading(true);
+            setError("");
+            setPlaylistReload((value) => value + 1);
           }}
         />
       )}

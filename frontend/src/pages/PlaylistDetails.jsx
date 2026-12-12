@@ -3,7 +3,9 @@ import {
   FiArrowLeft,
   FiClock,
   FiEdit2,
+  FiGlobe,
   FiList,
+  FiLock,
   FiMoreVertical,
   FiMusic,
   FiPause,
@@ -55,6 +57,8 @@ export default function PlaylistDetails() {
   const [trackToRemove, setTrackToRemove] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
+  const [visibilityError, setVisibilityError] = useState("");
 
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -119,6 +123,36 @@ export default function PlaylistDetails() {
     }
   };
 
+  const handleToggleVisibility = async () => {
+    if (!playlist || !isOwner || togglingVisibility) return;
+    const nextIsPublic = playlist.isPublic === false;
+    setTogglingVisibility(true);
+    setVisibilityError("");
+    try {
+      const updated = await playlistApi(`/${id}/visibility`, {
+        method: "PUT",
+        body: JSON.stringify({ isPublic: nextIsPublic }),
+      });
+      setPlaylist((prev) =>
+        prev
+          ? {
+              ...prev,
+              isPublic:
+                updated?.isPublic !== undefined
+                  ? updated.isPublic
+                  : nextIsPublic,
+            }
+          : prev,
+      );
+    } catch (err) {
+      setVisibilityError(
+        err.message || "Não foi possível alterar a visibilidade da playlist.",
+      );
+    } finally {
+      setTogglingVisibility(false);
+    }
+  };
+
   const closeMenus = () => {
     setPlaylistMenuOpen(false);
     setTrackMenuOpenId(null);
@@ -163,9 +197,25 @@ export default function PlaylistDetails() {
           </div>
 
           <div className="flex flex-col gap-3 w-full min-w-0">
-            <p className="text-sm font-semibold text-gray-300 uppercase tracking-wider">
-              Playlist Pública
-            </p>
+            {features.publicPrivatePlaylists ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {playlist.isPublic === false ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+                    <FiLock size={13} aria-hidden="true" /> Playlist Privada ·
+                    Apenas você vê
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+                    <FiGlobe size={13} aria-hidden="true" /> Playlist Pública ·
+                    Visível para o grupo
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm font-semibold text-gray-300 uppercase tracking-wider">
+                Playlist Pública
+              </p>
+            )}
             <h1
               className="text-5xl md:text-6xl font-bold text-white truncate pb-2 leading-[1.15]"
               title={playlist.name}
@@ -183,12 +233,24 @@ export default function PlaylistDetails() {
             )}
 
             <p className="text-gray-400 text-sm mt-2">
+              {features.publicPrivatePlaylists && playlist.ownerName && (
+                <>
+                  Por <span className="text-gray-200 font-medium">{playlist.ownerName}</span> •{" "}
+                </>
+              )}
               Criada em{" "}
               {new Date(playlist.createdAt).toLocaleDateString("pt-BR")} •{" "}
-              {playlist.tracks.length} músicas
+              {playlist.tracks.length}{" "}
+              {playlist.tracks.length === 1 ? "música" : "músicas"}
             </p>
 
-            <div className="flex items-center gap-4 mt-4">
+            {visibilityError && (
+              <p role="alert" className="text-sm text-red-300">
+                {visibilityError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-4 mt-4">
               <button
                 onClick={() =>
                   activePlaylist && currentTrack
@@ -210,9 +272,31 @@ export default function PlaylistDetails() {
                 )}
               </button>
 
+              {isOwner && features.publicPrivatePlaylists && (
+                <button
+                  type="button"
+                  disabled={togglingVisibility}
+                  onClick={handleToggleVisibility}
+                  className="inline-flex items-center gap-2 rounded-full border border-gray-600 bg-gray-900/80 px-4 py-2 text-xs font-semibold text-gray-100 transition hover:border-fuchsia-400 hover:text-white disabled:cursor-wait disabled:opacity-50 cursor-pointer"
+                >
+                  {playlist.isPublic === false ? (
+                    <>
+                      <FiGlobe size={14} className="text-emerald-400" aria-hidden="true" />
+                      {togglingVisibility ? "Atualizando..." : "Tornar pública"}
+                    </>
+                  ) : (
+                    <>
+                      <FiLock size={14} className="text-amber-300" aria-hidden="true" />
+                      {togglingVisibility ? "Atualizando..." : "Tornar privada"}
+                    </>
+                  )}
+                </button>
+              )}
+
               {isOwner && (
                 <button
                   onClick={() => setIsEditing(true)}
+                  aria-label="Editar detalhes da playlist"
                   className="w-10 h-10 rounded-full border border-gray-500 text-white flex items-center justify-center hover:bg-gray-800 transition-colors cursor-pointer"
                 >
                   <FiEdit2 size={18} />

@@ -1,9 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { FiX } from "react-icons/fi";
+import { FiGlobe, FiLock, FiX } from "react-icons/fi";
+import { useFrameworkInstance } from "../framework/instance";
 import { playlistApi } from "../playlists/api";
 
 export default function CreatePlaylistModal({ onClose, onSuccess }) {
+  const { features } = useFrameworkInstance();
   const [name, setName] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,9 +26,12 @@ export default function CreatePlaylistModal({ onClose, onSuccess }) {
     setError("");
 
     try {
+      const payload = features.publicPrivatePlaylists
+        ? { name: name.trim(), isPublic }
+        : { name: name.trim() };
       await playlistApi("", {
         method: "POST",
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify(payload),
       });
       if (isMounted.current) onSuccess();
     } catch (err) {
@@ -79,6 +85,53 @@ export default function CreatePlaylistModal({ onClose, onSuccess }) {
               className="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-fuchsia-500 disabled:opacity-50"
             />
           </div>
+
+          {features.publicPrivatePlaylists && (
+            <fieldset disabled={loading} className="space-y-2">
+              <legend className="block text-sm text-gray-300 mb-2">
+                Visibilidade no grupo
+              </legend>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsPublic(true)}
+                  aria-pressed={isPublic}
+                  className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                    isPublic
+                      ? "border-fuchsia-500 bg-fuchsia-500/15 text-white"
+                      : "border-gray-800 bg-gray-900/70 text-gray-300 hover:border-gray-700"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                    <FiGlobe size={15} className="text-emerald-400" aria-hidden="true" />
+                    Pública
+                  </span>
+                  <span className="text-[11px] leading-snug text-gray-400">
+                    Visível para você e para o seu grupo ativo.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPublic(false)}
+                  aria-pressed={!isPublic}
+                  className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                    !isPublic
+                      ? "border-fuchsia-500 bg-fuchsia-500/15 text-white"
+                      : "border-gray-800 bg-gray-900/70 text-gray-300 hover:border-gray-700"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                    <FiLock size={15} className="text-amber-300" aria-hidden="true" />
+                    Privada
+                  </span>
+                  <span className="text-[11px] leading-snug text-gray-400">
+                    Visível apenas para você.
+                  </span>
+                </button>
+              </div>
+            </fieldset>
+          )}
+
           <button
             type="submit"
             disabled={loading || !name.trim()}
