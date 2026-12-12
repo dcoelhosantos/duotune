@@ -56,7 +56,10 @@ export default function Login() {
       localStorage.setItem("accessToken", data.accessToken);
       localStorage.setItem("user", JSON.stringify(data.user));
       const destination = location.state?.from;
-      window.location.replace(destination?.startsWith("/aceitar/") ? destination : "/");
+      const allowDestination =
+        destination?.startsWith("/aceitar/") ||
+        destination?.startsWith("/grupo");
+      window.location.replace(allowDestination ? destination : "/");
       // eslint-disable-next-line no-unused-vars
     } catch (err) {
       setError("Erro de conexão com o servidor.");
