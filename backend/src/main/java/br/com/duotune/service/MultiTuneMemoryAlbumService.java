@@ -110,6 +110,7 @@ public class MultiTuneMemoryAlbumService {
 
     @Transactional(readOnly = true)
     public List<PhotoMessageInfo> listMessages(String email, Long albumId, Long photoId) {
+        requireSupportedRecord(ExperienceRecordType.MEMORY_ALBUM);
         requireSupportedRecord(ExperienceRecordType.PHOTO_CONVERSATION);
         MultiTuneGroup group = activeGroup(user(email));
         requireAlbum(albumId, group.getId());
@@ -121,6 +122,7 @@ public class MultiTuneMemoryAlbumService {
     @Transactional
     public PhotoMessageInfo addMessage(String email, Long albumId, Long photoId,
             CreatePhotoMessageRequest request) {
+        requireSupportedRecord(ExperienceRecordType.MEMORY_ALBUM);
         requireSupportedRecord(ExperienceRecordType.PHOTO_CONVERSATION);
         User author = user(email);
         MultiTuneGroup group = activeGroup(author);

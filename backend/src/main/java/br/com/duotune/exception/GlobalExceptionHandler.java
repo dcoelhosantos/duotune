@@ -145,10 +145,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(IOException.class)
     public ResponseEntity<Object> image(IOException error, HttpServletRequest request) {
-        if (request.getRequestURI().equals("/api/v1/users/me/photo")) {
+        String path = request.getRequestURI();
+        if (path.equals("/api/v1/users/me/photo")) {
             return response(400, "INVALID_PROFILE_IMAGE", "Não foi possível ler a imagem. Escolha outro arquivo.");
         }
-        if (request.getRequestURI().equals("/api/v1/memories")) {
+        if (path.equals("/api/v1/memories")
+                || path.matches("^/api/v1/multitune/groups/current/albums/\\d+/photos$")) {
             return response(400, "INVALID_MEMORY_IMAGE", "Não foi possível ler a imagem. Escolha outro arquivo JPG ou PNG.");
         }
         return unexpected(error);
