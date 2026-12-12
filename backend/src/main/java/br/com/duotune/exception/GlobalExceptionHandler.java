@@ -77,23 +77,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 default -> "MATCH_ERROR";
             };
         }
-        if (path.startsWith("/api/v1/multitune/groups/current/match")) {
-            return switch (status) {
-                case 404 -> "GROUP_REQUIRED";
-                case 422 -> "INSUFFICIENT_HISTORY";
-                case 429 -> "SPOTIFY_RATE_LIMIT";
-                case 409 -> "MATCH_UNAVAILABLE";
-                default -> "MATCH_ERROR";
-            };
-        }
         return "REQUEST_FAILED";
     }
 
     private String defaultMessage(String path) {
         if (path.startsWith("/api/v1/duos/match")) return "Não foi possível consultar o match musical.";
-        if (path.startsWith("/api/v1/multitune/groups/current/match")) {
-            return "Não foi possível consultar o match musical do grupo.";
-        }
         if (path.startsWith("/api/v1/users/me")) return "Não foi possível processar a solicitação do perfil.";
         if (path.startsWith("/api/v1/memories")) return "Não foi possível acessar o álbum de memórias.";
         if (path.startsWith("/api/spotify")) return "Não foi possível processar a solicitação ao Spotify.";
