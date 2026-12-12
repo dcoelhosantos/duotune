@@ -3,6 +3,7 @@ package br.com.duotune.config;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.context.event.EventListener;
@@ -16,6 +17,8 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import com.auth0.jwt.JWT;
@@ -23,6 +26,7 @@ import com.auth0.jwt.JWT;
 import br.com.duotune.framework.policy.ParticipantLinkPolicy;
 import br.com.duotune.port.room.RoomSessionAccess;
 import br.com.duotune.repository.UserRepository;
+import br.com.duotune.service.MultiTuneGroupParticipantsChangedEvent;
 import br.com.duotune.service.TokenService;
 
 @Component
@@ -77,8 +81,18 @@ public class StompAccessInterceptor implements ChannelInterceptor, RoomSessionAc
             throw new AccessDeniedException("Sessão expirada ou inválida. Reconecte com um token válido.");
         }
         if (headers.getCommand() == StompCommand.SUBSCRIBE) {
-            if (!canReceive(session, headers.getDestination())) {
-                throw new AccessDeniedException("Você só pode acessar o canal do seu Duo ativo.");
+            Long currentGroupId = participantLinks.findActiveGroupFor(session.userId())
+                    .map(group -> group.id()).orElse(null);
+            if (currentGroupId == null) {
+                sessions.put(sessionId, new SessionAccess(session.userId(), null, session.clientId(), session.expiresAt()));
+                throw new AccessDeniedException(participantLinks.noActiveGroupMessage());
+            }
+            SessionAccess refreshed = Objects.equals(session.groupId(), currentGroupId)
+                    ? session
+                    : new SessionAccess(session.userId(), currentGroupId, session.clientId(), session.expiresAt());
+            sessions.put(sessionId, refreshed);
+            if (!canReceive(refreshed, headers.getDestination())) {
+                throw new AccessDeniedException("Você só pode acessar o canal da sua sala ativa.");
             }
             return message;
         }
@@ -120,5 +134,19 @@ public class StompAccessInterceptor implements ChannelInterceptor, RoomSessionAc
     @EventListener
     public void disconnected(SessionDisconnectEvent event) {
         sessions.remove(event.getSessionId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onMultiTuneGroupParticipantsChanged(MultiTuneGroupParticipantsChangedEvent event) {
+        if (event == null || event.groupId() == null) return;
+        if (!event.active()) {
+            sessions.entrySet().removeIf(entry -> Objects.equals(entry.getValue().groupId(), event.groupId()));
+            return;
+        }
+        if (event.removedUserId() != null) {
+            sessions.entrySet().removeIf(entry ->
+                    Objects.equals(entry.getValue().groupId(), event.groupId())
+                            && Objects.equals(entry.getValue().userId(), event.removedUserId()));
+        }
     }
 }

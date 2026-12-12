@@ -48,10 +48,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         int status = switch (error.getCode()) {
             case "USER_NOT_FOUND" -> request.getRequestURI().startsWith("/api/v1/rooms/") ? 400 : 404;
             case "INVITATION_NOT_FOUND", "PLAYLIST_NOT_FOUND", "PARTY_NOT_FOUND", "TRACK_REQUEST_NOT_FOUND",
-                    "GROUP_NOT_FOUND", "GROUP_INVITE_NOT_FOUND", "TRACK_PROPOSAL_NOT_FOUND" -> 404;
+                    "GROUP_NOT_FOUND", "GROUP_INVITE_NOT_FOUND", "MULTITUNE_ALBUM_NOT_FOUND",
+                    "MULTITUNE_PHOTO_NOT_FOUND", "TRACK_PROPOSAL_NOT_FOUND" -> 404;
             case "PARTY_ALREADY_ACTIVE", "PARTY_CLOSED", "PARTY_FULL", "TRACK_REQUEST_ALREADY_PENDING",
                     "TRACK_REQUEST_ALREADY_MODERATED", "ALREADY_IN_GROUP", "GROUP_FULL", "GROUP_CLOSED",
-                    "GROUP_INVITE_EXPIRED", "GROUP_MIN_PARTICIPANTS_NOT_MET",
+                    "GROUP_INVITE_EXPIRED", "GROUP_MIN_PARTICIPANTS_NOT_MET", "FEATURE_NOT_SUPPORTED",
                     "TRACK_PROPOSAL_ALREADY_PENDING", "TRACK_PROPOSAL_ALREADY_RESOLVED",
                     "TRACK_VOTE_ALREADY_CAST" -> 409;
             case "GUEST_SESSION_INVALID", "GUEST_SESSION_EXPIRED" -> 401;
@@ -79,11 +80,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 default -> "MATCH_ERROR";
             };
         }
+        if (path.startsWith("/api/v1/multitune/groups/current/match")) {
+            return switch (status) {
+                case 404 -> "GROUP_REQUIRED";
+                case 422 -> "INSUFFICIENT_HISTORY";
+                case 429 -> "SPOTIFY_RATE_LIMIT";
+                case 409 -> "MATCH_UNAVAILABLE";
+                default -> "MATCH_ERROR";
+            };
+        }
         return "REQUEST_FAILED";
     }
 
     private String defaultMessage(String path) {
         if (path.startsWith("/api/v1/duos/match")) return "Não foi possível consultar o match musical.";
+        if (path.startsWith("/api/v1/multitune/groups/current/match")) {
+            return "Não foi possível consultar o match musical do grupo.";
+        }
         if (path.startsWith("/api/v1/users/me")) return "Não foi possível processar a solicitação do perfil.";
         if (path.startsWith("/api/v1/memories")) return "Não foi possível acessar o álbum de memórias.";
         if (path.startsWith("/api/spotify")) return "Não foi possível processar a solicitação ao Spotify.";
@@ -146,10 +159,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(IOException.class)
     public ResponseEntity<Object> image(IOException error, HttpServletRequest request) {
-        if (request.getRequestURI().equals("/api/v1/users/me/photo")) {
+        String path = request.getRequestURI();
+        if (path.equals("/api/v1/users/me/photo")) {
             return response(400, "INVALID_PROFILE_IMAGE", "Não foi possível ler a imagem. Escolha outro arquivo.");
         }
-        if (request.getRequestURI().equals("/api/v1/memories")) {
+        if (path.equals("/api/v1/memories")
+                || path.matches("^/api/v1/multitune/groups/current/albums/\\d+/photos$")) {
             return response(400, "INVALID_MEMORY_IMAGE", "Não foi possível ler a imagem. Escolha outro arquivo JPG ou PNG.");
         }
         return unexpected(error);
