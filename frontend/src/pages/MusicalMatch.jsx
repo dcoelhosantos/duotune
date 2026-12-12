@@ -11,8 +11,6 @@ import {
 } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import { matchApi } from "../match/api";
-import { multiTuneMatchApi } from "../match/multiTuneApi";
-import { useFrameworkInstance } from "../framework/instance";
 
 const number = (value) =>
   value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -22,7 +20,7 @@ const date = (value) =>
     timeStyle: "short",
   });
 
-function SharedItems({ title, items, type, empty, groupSize }) {
+function SharedItems({ title, items, type, empty }) {
   return (
     <section className="min-w-0 rounded-2xl border border-gray-800 bg-gray-950/60 p-5">
       <h2 className="flex items-center justify-between gap-3 font-semibold">
@@ -41,15 +39,8 @@ function SharedItems({ title, items, type, empty, groupSize }) {
                 rel="noreferrer"
                 className="flex items-center justify-between gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-gray-200 hover:bg-gray-800 hover:text-fuchsia-200"
               >
-                <span className="min-w-0 wrap-break-words">{item.name}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {groupSize && (
-                    <span className="rounded-full bg-fuchsia-500/10 px-2 py-1 text-xs text-fuchsia-200">
-                      {item.participantCount}/{groupSize}
-                    </span>
-                  )}
-                  <FiArrowRight aria-hidden="true" />
-                </span>
+                <span className="wrap-break-words">{item.name}</span>
+                <FiArrowRight className="shrink-0" aria-hidden="true" />
               </a>
             </li>
           ))}
@@ -61,27 +52,7 @@ function SharedItems({ title, items, type, empty, groupSize }) {
   );
 }
 
-function MultiTuneGroupEmptyState({ forming }) {
-  return (
-    <section
-      role="status"
-      className="rounded-3xl border border-gray-800 bg-gray-950 px-6 py-14 text-center text-white"
-    >
-      <FiUsers size={36} className="mx-auto mb-5 text-fuchsia-400" aria-hidden="true" />
-      <h2 className="text-2xl font-bold">
-        {forming ? "Seu grupo ainda está se formando" : "O match começa em grupo"}
-      </h2>
-      <p className="mx-auto mt-3 max-w-lg leading-relaxed text-gray-400">
-        {forming
-          ? "Adicionem participantes para ativar o match. O grupo precisa ter de 3 a 10 integrantes."
-          : "Crie ou entre em um grupo MultiTune. O match fica disponível quando ele tiver de 3 a 10 integrantes."}
-      </p>
-    </section>
-  );
-}
-
 export default function MusicalMatch() {
-  const { isMultiTune } = useFrameworkInstance();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -91,8 +62,7 @@ export default function MusicalMatch() {
   useEffect(() => {
     const controller = new AbortController();
     request.current = controller;
-    const loadMatch = isMultiTune ? multiTuneMatchApi : matchApi;
-    loadMatch({ signal: controller.signal })
+    matchApi({ signal: controller.signal })
       .then(setData)
       .catch((err) => {
         if (err.name !== "AbortError") setError(err);
@@ -101,7 +71,7 @@ export default function MusicalMatch() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => request.current?.abort();
-  }, [isMultiTune]);
+  }, []);
 
   async function calculate() {
     if (busy) return;
@@ -111,8 +81,7 @@ export default function MusicalMatch() {
     setBusy(true);
     setError(null);
     try {
-      const calculateMatch = isMultiTune ? multiTuneMatchApi : matchApi;
-      setData(await calculateMatch({ method: "POST", signal: controller.signal }));
+      setData(await matchApi({ method: "POST", signal: controller.signal }));
     } catch (err) {
       if (err.name !== "AbortError") setError(err);
     } finally {
@@ -121,25 +90,16 @@ export default function MusicalMatch() {
   }
 
   const match = data?.latest;
-  const unpaired = !isMultiTune && error?.code === "DUO_REQUIRED";
-  const groupRequired =
-    isMultiTune && ["GROUP_REQUIRED", "GROUP_NOT_FOUND"].includes(error?.code);
-  const groupForming =
-    isMultiTune && error?.code === "GROUP_MIN_PARTICIPANTS_NOT_MET";
-  const groupUnavailable = groupRequired || groupForming;
+  const unpaired = error?.code === "DUO_REQUIRED";
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <DuoPageHeading
-          eyebrow={isMultiTune ? "Em sintonia no grupo" : "Em sintonia"}
-          title={isMultiTune ? "Match Musical Coletivo" : "Match Musical"}
-          description={
-            isMultiTune
-              ? "Descubram o que conecta a trilha sonora do grupo."
-              : "Descubram o que conecta a trilha sonora de vocês."
-          }
+          eyebrow="Em sintonia"
+          title="Match Musical"
+          description="Descubram o que conecta a trilha sonora de vocês."
         />
-        {!unpaired && !groupUnavailable && (
+        {!unpaired && (
           <button
             onClick={calculate}
             disabled={loading || busy}
@@ -147,24 +107,20 @@ export default function MusicalMatch() {
           >
             <FiRefreshCw className={busy ? "motion-safe:animate-spin" : ""} />
             {busy
-              ? isMultiTune
-                ? "Comparando históricos do grupo..."
-                : "Comparando históricos..."
+              ? "Comparando históricos..."
               : match
                 ? "Atualizar match"
-                : isMultiTune
-                  ? "Calcular match do grupo"
-                  : "Calcular nosso match"}
+                : "Calcular nosso match"}
           </button>
         )}
       </header>
 
       {loading && (
         <p role="status" className="py-12 text-center text-gray-400">
-          {isMultiTune ? "Carregando o match do grupo..." : "Carregando o match de vocês..."}
+          Carregando o match de vocês...
         </p>
       )}
-      {error && !unpaired && !groupUnavailable && (
+      {error && !unpaired && (
         <div
           role="alert"
           className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200"
@@ -175,9 +131,7 @@ export default function MusicalMatch() {
           )}
         </div>
       )}
-      {groupUnavailable ? (
-        <MultiTuneGroupEmptyState forming={groupForming} />
-      ) : unpaired ? (
+      {unpaired ? (
         <DuoEmptyState
           icon={<FiUsers size={36} />}
           title="Uma descoberta feita para dois"
@@ -206,20 +160,17 @@ export default function MusicalMatch() {
                           {number(match.percentage)}%
                         </span>
                         <span className="mt-2 text-xs text-gray-400">
-                          {isMultiTune ? "de match do grupo" : "de match recente"}
+                          de match recente
                         </span>
                       </div>
                     </div>
                     <div className="max-w-md text-center sm:text-left">
                       <h2 className="wrap-break-word text-2xl font-semibold">
-                        {isMultiTune
-                          ? match.participantCount + " integrantes · " + match.comparisonCount + " comparações"
-                          : match.members.map((member) => member.name).join(" + ")}
+                        {match.members.map((member) => member.name).join(" + ")}
                       </h2>
                       <p className="mt-3 leading-relaxed text-gray-400">
-                        {isMultiTune
-                          ? "Esta nota é a média das comparações entre cada par de integrantes."
-                          : "Os artistas aproximam vocês. As músicas em comum dão aquele algo a mais."}
+                        Os artistas aproximam vocês. As músicas em comum dão
+                        aquele algo a mais.
                       </p>
                       <div className="mt-5 flex flex-wrap justify-center gap-3 text-sm sm:justify-start">
                         <span className="rounded-xl bg-white/5 px-3 py-2">
@@ -242,14 +193,12 @@ export default function MusicalMatch() {
                     className="mx-auto mb-5 text-fuchsia-400"
                   />
                   <h2 className="text-2xl font-semibold">
-                    {isMultiTune
-                      ? "Será que o grupo está no mesmo ritmo?"
-                      : "Será que vocês estão no mesmo ritmo?"}
+                    Será que vocês estão no mesmo ritmo?
                   </h2>
                   <p className="mt-4 leading-relaxed text-gray-400">
-                    {isMultiTune
-                      ? "Vamos comparar até 50 reproduções recentes de cada integrante. Todos precisam conectar o Spotify e ter ao menos uma reprodução recente."
-                      : "Vamos comparar até 50 reproduções recentes de cada conta Spotify. Os dois precisam conectar suas contas e autorizar o acesso ao histórico."}
+                    Vamos comparar até 50 reproduções recentes de cada conta
+                    Spotify. Os dois precisam conectar suas contas e autorizar o
+                    acesso ao histórico.
                   </p>
                   <Link
                     to="/perfil"
@@ -265,15 +214,15 @@ export default function MusicalMatch() {
               <>
                 {match.members.some((member) => member.tracks < 5) && (
                   <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200">
-                    {isMultiTune
-                      ? "Amostra pequena: pelo menos um integrante tem menos de 5 músicas distintas. O resultado pode mudar conforme o grupo ouvir mais."
-                      : "Amostra pequena: uma das contas tem menos de 5 músicas distintas. O resultado pode mudar bastante conforme vocês ouvirem mais."}
+                    Amostra pequena: uma das contas tem menos de 5 músicas
+                    distintas. O resultado pode mudar bastante conforme vocês
+                    ouvirem mais.
                   </p>
                 )}
-                <div className={isMultiTune ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
+                <div className="grid gap-4 sm:grid-cols-2">
                   {match.members.map((member, index) => (
                     <section
-                      key={member.userId ?? index}
+                      key={index}
                       className="min-w-0 rounded-2xl border border-gray-800 bg-gray-950/50 p-5"
                     >
                       <h2 className="truncate font-semibold">{member.name}</h2>
@@ -290,26 +239,16 @@ export default function MusicalMatch() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <SharedItems
-                    title={isMultiTune ? "Artistas ouvidos pela maioria" : "Artistas em comum"}
+                    title="Artistas em comum"
                     items={match.sharedArtists}
                     type="artist"
-                    groupSize={isMultiTune ? match.participantCount : null}
-                    empty={
-                      isMultiTune
-                        ? "Nenhum artista foi ouvido pela maioria nesta amostra."
-                        : "Nenhum artista em comum nesta amostra. Novas descobertas podem aproximar os repertórios de vocês."
-                    }
+                    empty="Nenhum artista em comum nesta amostra. Novas descobertas podem aproximar os repertórios de vocês."
                   />
                   <SharedItems
-                    title={isMultiTune ? "Faixas ouvidas pela maioria" : "Músicas em comum"}
+                    title="Músicas em comum"
                     items={match.sharedTracks}
                     type="track"
-                    groupSize={isMultiTune ? match.participantCount : null}
-                    empty={
-                      isMultiTune
-                        ? "Nenhuma faixa foi ouvida pela maioria nesta amostra."
-                        : "Ainda não há faixas iguais nesta amostra. A afinidade entre artistas continua contando para o match."
-                    }
+                    empty="Ainda não há faixas iguais nesta amostra. A afinidade entre artistas continua contando para o match."
                   />
                 </div>
                 <a
@@ -337,13 +276,6 @@ export default function MusicalMatch() {
                   Em cada comparação, a semelhança é duas vezes a quantidade em
                   comum, dividida pela soma das quantidades de cada pessoa.
                 </p>
-                {isMultiTune && (
-                  <p>
-                    O match coletivo é a média das comparações de todos os pares.
-                    Artistas e faixas exibidos como comuns foram ouvidos por uma
-                    maioria simples do grupo.
-                  </p>
-                )}
                 <p>
                   Os artistas valem até 80 pontos. A semelhança entre músicas
                   preenche o espaço que falta até 100. Por exemplo: mesmos
@@ -378,7 +310,6 @@ export default function MusicalMatch() {
                         className="text-gray-400"
                       >
                         {date(entry.calculatedAt)}
-                        {isMultiTune && " · " + entry.participantCount + " integrantes"}
                       </time>
                       <span className="font-semibold text-fuchsia-300">
                         {number(entry.percentage)}%

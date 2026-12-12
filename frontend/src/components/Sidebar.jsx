@@ -12,8 +12,7 @@ import { useRoom } from "../room/RoomContext";
 
 export default function Sidebar() {
   const { info, snapshot, joined } = useRoom();
-  const { brand, features, isDuoTune, isPartyTune, isMultiTune } =
-    useFrameworkInstance();
+  const { brand, features, isDuoTune, isPartyTune } = useFrameworkInstance();
   const partnerWaiting =
     isDuoTune &&
     !joined &&
@@ -85,15 +84,13 @@ export default function Sidebar() {
           {features.musicalMatch && (
             <NavLink
               to="/match"
-              title={isMultiTune ? "Match Musical Coletivo" : "Match Musical"}
+              title="Match Musical"
               className={({ isActive }) =>
                 `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
               }
             >
               <FiUsers size={24} className="shrink-0" />
-              <span className="sr-only md:not-sr-only">
-                {isMultiTune ? "Match do Grupo" : "Match Musical"}
-              </span>
+              <span className="sr-only md:not-sr-only">Match Musical</span>
             </NavLink>
           )}
 

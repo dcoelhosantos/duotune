@@ -5,24 +5,23 @@ import { useEffect, useSyncExternalStore } from "react";
  * CONFIGURAÇÃO E SELEÇÃO DE INSTÂNCIA DO FRAMEWORK NO FRONTEND
  * ============================================================================
  *
- * Como trocar entre as aplicações (DuoTune, PartyTune e MultiTune):
+ * Como trocar entre as aplicações (DuoTune e PartyTune):
  *
  * 1. FORMA AUTOMÁTICA (RECOMENDADA - Backend + Frontend juntos):
  *    Altere a propriedade `framework.instance` no arquivo do backend:
  *    `backend/src/main/resources/application.properties`
  *      - `framework.instance=partytune` -> Abre como PartyTune
- *      - `framework.instance=multitune` -> Abre como MultiTune
  *      - `framework.instance=duotune`   -> Abre como DuoTune
  *    O frontend consulta automaticamente o endpoint `GET /api/v1/framework/instance`
  *    e sincroniza toda a interface e as rotas com a instância ativa no backend.
  *
  * 2. FORMA MANUAL NO FRONTEND (Sem precisar do backend rodando):
- *    - Defina `VITE_FRAMEWORK_INSTANCE=duotune`, `partytune` ou `multitune`
+ *    - Defina `VITE_FRAMEWORK_INSTANCE=duotune` ou `VITE_FRAMEWORK_INSTANCE=partytune`
  *      no arquivo `.env` da pasta `frontend/`, OU
- *    - Altere a constante `FALLBACK_INSTANCE` logo abaixo para `"duotune"`, `"partytune"` ou `"multitune"`.
+ *    - Altere a constante `FALLBACK_INSTANCE` logo abaixo para `"duotune"` ou `"partytune"`.
  * ============================================================================
  */
-const FALLBACK_INSTANCE = "multitune";
+const FALLBACK_INSTANCE = "partytune";
 const STORAGE_KEY = "framework.activeInstance";
 
 const INSTANCES = {
@@ -30,7 +29,6 @@ const INSTANCES = {
     id: "duotune",
     isDuoTune: true,
     isPartyTune: false,
-    isMultiTune: false,
     brand: {
       name: "DuoTune",
       prefix: "Duo",
@@ -62,7 +60,6 @@ const INSTANCES = {
     id: "partytune",
     isDuoTune: false,
     isPartyTune: true,
-    isMultiTune: false,
     brand: {
       name: "PartyTune",
       prefix: "Party",
@@ -88,38 +85,6 @@ const INSTANCES = {
       memoryAlbum: true,
       finalQueuePlaylist: true,
       guestAccess: true,
-    },
-  },
-  multitune: {
-    id: "multitune",
-    isDuoTune: false,
-    isPartyTune: false,
-    isMultiTune: true,
-    brand: {
-      name: "MultiTune",
-      prefix: "Multi",
-      suffix: "Tune",
-      shortInitial: "M",
-      tagline: "Música é melhor em grupo.",
-      loginSubtitle: "Entre no seu grupo MultiTune",
-      loginDescription:
-        "Compartilhe música, fotos e conversas com as pessoas do seu grupo.",
-      registerSubtitle: "Junte-se ao MultiTune",
-      registerDescription:
-        "Crie sua conta para compartilhar experiências musicais em grupo.",
-      sectionTitle: "Seu grupo",
-      roomLabel: "Sala Musical",
-      albumLabel: "Álbuns de Memórias",
-    },
-    features: {
-      musicalMatch: true,
-      playlistFusion: false,
-      trackDedication: false,
-      duoManagement: false,
-      sharedPartnerPlaylists: false,
-      memoryAlbum: false,
-      finalQueuePlaylist: false,
-      guestAccess: false,
     },
   },
 };
@@ -218,7 +183,7 @@ export function useFrameworkInstance() {
 }
 
 /**
- * Proxy que reflete sempre a instância ativa atual,
+ * Proxy que reflete sempre a instância ativa atual (`duotune` ou `partytune`),
  * permitindo leitura direta (`frameworkInstance.brand`, `frameworkInstance.features`).
  */
 export const frameworkInstance = new Proxy(INSTANCES[FALLBACK_INSTANCE], {
