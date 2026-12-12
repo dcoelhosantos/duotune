@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,13 +40,15 @@ public class MultiTuneGroupService {
     private final MultiTuneGroupRepository groups;
     private final MultiTuneGroupMemberRepository members;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     @Autowired
     public MultiTuneGroupService(
             UserRepository users,
             MultiTuneGroupRepository groups,
-            MultiTuneGroupMemberRepository members) {
-        this(users, groups, members, Clock.systemUTC());
+            MultiTuneGroupMemberRepository members,
+            ApplicationEventPublisher events) {
+        this(users, groups, members, Clock.systemUTC(), events);
     }
 
     public MultiTuneGroupService(
@@ -53,10 +56,20 @@ public class MultiTuneGroupService {
             MultiTuneGroupRepository groups,
             MultiTuneGroupMemberRepository members,
             Clock clock) {
+        this(users, groups, members, clock, null);
+    }
+
+    public MultiTuneGroupService(
+            UserRepository users,
+            MultiTuneGroupRepository groups,
+            MultiTuneGroupMemberRepository members,
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.users = users;
         this.groups = groups;
         this.members = members;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -133,6 +146,10 @@ public class MultiTuneGroupService {
 
         group.addMember(joiningUser, now);
         MultiTuneGroup saved = groups.save(group);
+        boolean active = saved.isActive() && saved.hasValidParticipantCount();
+        if (active) {
+            notifyParticipantsChanged(saved.getId(), null, true);
+        }
         return toGroupInfo(saved, now);
     }
 
@@ -181,6 +198,14 @@ public class MultiTuneGroupService {
             throw new BusinessException("GROUP_NOT_FOUND", "Você ainda não participa de um grupo MultiTune.");
         }
         groups.save(group);
+        notifyParticipantsChanged(group.getId(), currentUser.getId(),
+                group.isActive() && group.hasValidParticipantCount());
+    }
+
+    private void notifyParticipantsChanged(Long groupId, Long removedUserId, boolean active) {
+        if (events != null && groupId != null) {
+            events.publishEvent(new MultiTuneGroupParticipantsChangedEvent(groupId, removedUserId, active));
+        }
     }
 
     @Transactional(readOnly = true)
