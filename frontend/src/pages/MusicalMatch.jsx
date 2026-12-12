@@ -81,7 +81,23 @@ function MultiTuneGroupEmptyState({ forming }) {
 }
 
 export default function MusicalMatch() {
-  const { isMultiTune } = useFrameworkInstance();
+  const { id, isMultiTune, resolved } = useFrameworkInstance();
+  if (!resolved) {
+    return (
+      <p role="status" className="py-12 text-center text-gray-400">
+        Identificando a instância do framework...
+      </p>
+    );
+  }
+  return (
+    <ResolvedMusicalMatch
+      key={id}
+      isMultiTune={isMultiTune}
+    />
+  );
+}
+
+function ResolvedMusicalMatch({ isMultiTune }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -93,14 +109,19 @@ export default function MusicalMatch() {
     request.current = controller;
     const loadMatch = isMultiTune ? multiTuneMatchApi : matchApi;
     loadMatch({ signal: controller.signal })
-      .then(setData)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setData(result);
+          setError(null);
+        }
+      })
       .catch((err) => {
-        if (err.name !== "AbortError") setError(err);
+        if (!controller.signal.aborted && err.name !== "AbortError") setError(err);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
-    return () => request.current?.abort();
+    return () => controller.abort();
   }, [isMultiTune]);
 
   async function calculate() {

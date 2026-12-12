@@ -14,6 +14,7 @@ import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -44,6 +45,7 @@ public class MultiTuneMatchListeningEntry {
     @Column(name = "played_at", nullable = false)
     private Instant playedAt;
 
+    @BatchSize(size = 50)
     @ElementCollection
     @CollectionTable(name = "multitune_match_entry_artists", joinColumns = @JoinColumn(name = "entry_id"))
     @MapKeyColumn(name = "artist_id")
