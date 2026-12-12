@@ -15,7 +15,10 @@ export const PrivateRoute = () => {
     <Navigate
       to="/entrar"
       replace
-      state={{ sessionExpired: hadSession, from: location.pathname }}
+      state={{
+        sessionExpired: hadSession,
+        from: `${location.pathname}${location.search}`,
+      }}
     />
   );
 };

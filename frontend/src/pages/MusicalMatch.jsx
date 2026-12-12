@@ -76,6 +76,15 @@ function MultiTuneGroupEmptyState({ forming }) {
           ? "Adicionem participantes para ativar o match. O grupo precisa ter de 3 a 10 integrantes."
           : "Crie ou entre em um grupo MultiTune. O match fica disponível quando ele tiver de 3 a 10 integrantes."}
       </p>
+      <div className="mt-7 flex justify-center">
+        <Link
+          to="/grupo"
+          className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-fuchsia-500"
+        >
+          <FiUsers size={18} aria-hidden="true" />{" "}
+          {forming ? "Ver convite do grupo" : "Ir para Meu Grupo"}
+        </Link>
+      </div>
     </section>
   );
 }

@@ -18,6 +18,7 @@ import CreatePlaylistModal from "../components/CreatePlaylistModal";
 import { playlistApi } from "../playlists/api";
 import { duoApi } from "../duo/api";
 import { useFrameworkInstance } from "../framework/instance";
+import { getCurrentMultiTuneGroup } from "../multitune/groupApi";
 import { getActiveParty } from "../partytune/partyApi";
 import { useSpotify } from "../spotify/SpotifyContext";
 
@@ -55,7 +56,8 @@ const PlaylistCard = ({ pl }) => {
 };
 
 export default function Home() {
-  const { features, isPartyTune, isMultiTune } = useFrameworkInstance();
+  const { features, isPartyTune, isMultiTune, resolved } =
+    useFrameworkInstance();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const hasDuo =
     storedUser.duoId !== null &&
@@ -68,6 +70,7 @@ export default function Home() {
   const [apiPlaylists, setApiPlaylists] = useState([]);
   const [duoPlaylists, setDuoPlaylists] = useState([]);
   const [activeParty, setActiveParty] = useState(null);
+  const [currentGroup, setCurrentGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -188,6 +191,30 @@ export default function Home() {
     };
   }, [isPartyTune]);
 
+  useEffect(() => {
+    if (!resolved || !isMultiTune) return undefined;
+    let active = true;
+    let controller = null;
+
+    function loadCurrentGroup() {
+      controller?.abort();
+      controller = new AbortController();
+      getCurrentMultiTuneGroup(controller.signal)
+        .then((group) => {
+          if (active) setCurrentGroup(group);
+        })
+        .catch(() => {});
+    }
+
+    loadCurrentGroup();
+    window.addEventListener("multitune-group-updated", loadCurrentGroup);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.removeEventListener("multitune-group-updated", loadCurrentGroup);
+    };
+  }, [isMultiTune, resolved]);
+
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-8">
       {isPartyTune && (
@@ -296,9 +323,31 @@ export default function Home() {
           <div className="rounded-3xl border border-fuchsia-500/30 bg-gradient-to-r from-fuchsia-800/90 via-purple-900 to-gray-950 p-7 sm:p-9 shadow-xl">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <div className="max-w-2xl">
-                <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
-                  <FiUsers size={14} /> Experiência em Grupo · MultiTune
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
+                    <FiUsers size={14} /> Experiência em Grupo · MultiTune
+                  </span>
+                  {currentGroup && (
+                    <span
+                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                        currentGroup.ready
+                          ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                          : "border-amber-400/30 bg-amber-500/15 text-amber-200"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          currentGroup.ready
+                            ? "bg-emerald-400"
+                            : "bg-amber-400 animate-pulse"
+                        }`}
+                      />
+                      {currentGroup.ready
+                        ? `Grupo ativo · ${currentGroup.name} (${currentGroup.participantsCount}/${currentGroup.maxParticipants})`
+                        : `Em formação · ${currentGroup.name} (${currentGroup.participantsCount}/${currentGroup.minParticipants})`}
+                    </span>
+                  )}
+                </div>
                 <h2
                   id="multitune-hero-title"
                   className="mt-4 text-2xl sm:text-3xl font-bold text-white"
@@ -327,7 +376,8 @@ export default function Home() {
                   to="/grupo"
                   className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 shadow-md transition hover:bg-gray-100"
                 >
-                  <FiUsers size={18} /> Meu Grupo
+                  <FiUsers size={18} />{" "}
+                  {currentGroup ? "Gerenciar Grupo" : "Criar ou entrar em grupo"}
                 </Link>
                 <Link
                   to="/sala"
