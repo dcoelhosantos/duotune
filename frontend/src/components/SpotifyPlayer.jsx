@@ -17,7 +17,7 @@ import { useSpotify } from "../spotify/SpotifyContext";
 import { useRoom } from "../room/RoomContext";
 
 export default function SpotifyPlayer() {
-  const { isPartyTune } = useFrameworkInstance();
+  const { isPartyTune, isMultiTune } = useFrameworkInstance();
   const {
     joined,
     status: roomStatus,
@@ -115,9 +115,13 @@ export default function SpotifyPlayer() {
               ? bothReady
                 ? "Player do DJ pronto"
                 : "Aguardando player do DJ"
-              : bothReady
-                ? "Reprodução compartilhada"
-                : "Aguardando os dois players"}
+              : isMultiTune
+                ? bothReady
+                  ? "Reprodução coletiva pronta"
+                  : "Aguardando players do grupo"
+                : bothReady
+                  ? "Reprodução compartilhada"
+                  : "Aguardando os dois players"}
           </span>
           {!isPartyTune && (
             <button

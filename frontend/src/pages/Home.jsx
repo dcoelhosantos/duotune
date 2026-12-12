@@ -8,6 +8,7 @@ import {
   FiX,
   FiPlay,
   FiHeadphones,
+  FiHeart,
   FiImage,
   FiUsers,
   FiRadio,
@@ -54,7 +55,7 @@ const PlaylistCard = ({ pl }) => {
 };
 
 export default function Home() {
-  const { features, isPartyTune } = useFrameworkInstance();
+  const { features, isPartyTune, isMultiTune } = useFrameworkInstance();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const hasDuo =
     storedUser.duoId !== null &&
@@ -287,6 +288,125 @@ export default function Home() {
         </section>
       )}
 
+      {isMultiTune && (
+        <section
+          aria-labelledby="multitune-hero-title"
+          className="space-y-6"
+        >
+          <div className="rounded-3xl border border-fuchsia-500/30 bg-gradient-to-r from-fuchsia-800/90 via-purple-900 to-gray-950 p-7 sm:p-9 shadow-xl">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-fuchsia-200">
+                  <FiUsers size={14} /> Experiência em Grupo · MultiTune
+                </span>
+                <h2
+                  id="multitune-hero-title"
+                  className="mt-4 text-2xl sm:text-3xl font-bold text-white"
+                >
+                  Curta, vote e compartilhe músicas com o seu grupo
+                </h2>
+                <p className="mt-2 text-sm sm:text-base text-purple-100/90 leading-relaxed">
+                  Reúna de 3 a 10 amigos para ouvir juntos na sala musical com
+                  votação na fila, descobrir o match coletivo, explorar
+                  playlists públicas e conversar nos álbuns de memórias.
+                </p>
+                {!spotifyLoading && !connected && (
+                  <p className="mt-3 text-xs text-amber-200">
+                    Spotify desconectado.{" "}
+                    <Link
+                      to="/perfil"
+                      className="font-semibold text-white underline hover:text-fuchsia-200"
+                    >
+                      Conectar conta no perfil
+                    </Link>
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  to="/grupo"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-purple-950 shadow-md transition hover:bg-gray-100"
+                >
+                  <FiUsers size={18} /> Meu Grupo
+                </Link>
+                <Link
+                  to="/sala"
+                  className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/40 bg-black/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-black/40"
+                >
+                  <FiHeadphones size={18} /> Abrir Sala Musical
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/grupo"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiUsers size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Meu Grupo (3–10)
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Crie um grupo com código de convite (24h) ou entre no grupo dos
+                seus amigos.
+              </p>
+            </Link>
+
+            <Link
+              to="/sala"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiHeadphones size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Sala Musical & Votação
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Ouçam em sincronia e decidam as próximas músicas da fila por
+                votação coletiva.
+              </p>
+            </Link>
+
+            <Link
+              to="/match"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiHeart size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Match do Grupo
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Compare os históricos recentes do grupo e descubra artistas e
+                faixas da maioria.
+              </p>
+            </Link>
+
+            <Link
+              to="/memorias"
+              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
+            >
+              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
+                <FiImage size={22} />
+              </div>
+              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
+                Álbuns de Memórias
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
+                Reúna múltiplos álbuns de fotos do grupo e converse sobre cada
+                lembrança.
+              </p>
+            </Link>
+          </div>
+        </section>
+      )}
+
       {features.duoManagement && !hasDuo && (
         <div className="bg-gradient-to-r from-fuchsia-700 to-purple-900 rounded-2xl p-8 flex flex-col md:flex-row items-center justify-between shadow-lg border border-fuchsia-500/30">
           <div>
@@ -348,7 +468,9 @@ export default function Home() {
             <p className="mt-3 text-sm text-gray-400">
               {isPartyTune
                 ? "Seus sets, repertórios e playlists geradas ao final das festas."
-                : "Suas músicas, suas descobertas, suas playlists."}
+                : isMultiTune
+                  ? "Suas playlists públicas e privadas, além das playlists públicas compartilhadas pelo seu grupo."
+                  : "Suas músicas, suas descobertas, suas playlists."}
             </p>
           </div>
           <button
