@@ -350,4 +350,32 @@ class PlaylistServiceTest {
         assertEquals("UNAUTHORIZED_ACTION", assertThrows(BusinessException.class,
                 () -> partyService.getPlaylistDetails(djPlaylist.id(), bob.getEmail())).getCode());
     }
+
+    @Test
+    void duoPlaylistsEndpointIsRestrictedToDuoTuneAndCannotBypassMultiTunePrivacy() {
+        Duo duo = new Duo();
+        duo.setId(51L);
+        duo.setUser1(alice);
+        duo.setUser2(outsider);
+        when(duos.findActiveDuoByUserId(outsider.getId())).thenReturn(Optional.of(duo));
+
+        PlaylistService multiTuneService = serviceFor("multitune");
+        activeGroupWith(alice, bob, carol);
+        multiTuneService.createPlaylist(new PlaylistRequest("Alice Privada", false), alice.getEmail());
+        multiTuneService.createPlaylist(new PlaylistRequest("Alice Pública", true), alice.getEmail());
+
+        // Mesmo com um Duo ativo no banco, /duo/list é bloqueado no MultiTune e no PartyTune
+        assertEquals("UNAUTHORIZED_ACTION", assertThrows(BusinessException.class,
+                () -> multiTuneService.getDuoPlaylists(outsider.getEmail())).getCode());
+        assertEquals("UNAUTHORIZED_ACTION", assertThrows(BusinessException.class,
+                () -> serviceFor("partytune").getDuoPlaylists(outsider.getEmail())).getCode());
+        verify(duos, never()).findActiveDuoByUserId(anyLong());
+
+        // No MultiTune, apenas membros do mesmo grupo ativo veem somente as playlists públicas via /group/list
+        assertTrue(multiTuneService.getGroupPublicPlaylists(outsider.getEmail()).isEmpty());
+        List<PlaylistResponse> bobGroupView = multiTuneService.getGroupPublicPlaylists(bob.getEmail());
+        assertEquals(1, bobGroupView.size());
+        assertEquals("Alice Pública", bobGroupView.get(0).name());
+        assertEquals(Boolean.TRUE, bobGroupView.get(0).isPublic());
+    }
 }

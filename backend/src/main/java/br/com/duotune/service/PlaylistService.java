@@ -360,6 +360,10 @@ public class PlaylistService {
 
     @Transactional(readOnly = true)
     public List<PlaylistResponse> getDuoPlaylists(String email) {
+        if (!isDuoTune()) {
+            throw new BusinessException("UNAUTHORIZED_ACTION",
+                    "As playlists do Duo estão disponíveis apenas no DuoTune.");
+        }
         User currentUser = getAuthenticatedUser(email);
 
         // 1. Busca o relacionamento ativo olhando para user1 e user2 simultaneamente
