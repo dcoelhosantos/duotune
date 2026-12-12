@@ -11,10 +11,17 @@ import br.com.duotune.instance.duotune.DuoTuneExperienceRecordingPolicy;
 import br.com.duotune.instance.duotune.DuoTuneInstanceConfiguration;
 import br.com.duotune.instance.duotune.DuoTuneMusicRoomPolicy;
 import br.com.duotune.instance.duotune.DuoTuneParticipantLinkPolicy;
+import br.com.duotune.instance.partytune.PartyTuneExperienceRecordingPolicy;
+import br.com.duotune.instance.partytune.PartyTuneInstanceConfiguration;
+import br.com.duotune.instance.partytune.PartyTuneMusicRoomPolicy;
+import br.com.duotune.instance.partytune.PartyTuneParticipantLinkPolicy;
 import br.com.duotune.model.MultiTuneGroup;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.MultiTuneGroupRepository;
+import br.com.duotune.repository.PartyRoomPlayedTrackRepository;
+import br.com.duotune.repository.PartyRoomRepository;
+import br.com.duotune.service.PartyGuestSessionService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -27,8 +34,14 @@ import static org.mockito.Mockito.*;
 
 class MultiTuneFrameworkPolicyTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(DuoTuneInstanceConfiguration.class, MultiTuneInstanceConfiguration.class)
+            .withUserConfiguration(
+                    DuoTuneInstanceConfiguration.class,
+                    PartyTuneInstanceConfiguration.class,
+                    MultiTuneInstanceConfiguration.class)
             .withBean(DuoRepository.class, () -> mock(DuoRepository.class))
+            .withBean(PartyRoomRepository.class, () -> mock(PartyRoomRepository.class))
+            .withBean(PartyGuestSessionService.class, () -> mock(PartyGuestSessionService.class))
+            .withBean(PartyRoomPlayedTrackRepository.class, () -> mock(PartyRoomPlayedTrackRepository.class))
             .withBean(MultiTuneGroupRepository.class, () -> mock(MultiTuneGroupRepository.class));
 
     @Test
@@ -43,7 +56,7 @@ class MultiTuneFrameworkPolicyTest {
     }
 
     @Test
-    void preservesDuoTunePoliciesByDefaultAndWhenInstanceIsDuoTune() {
+    void preservesDuoTuneAndPartyTunePoliciesWhenOtherInstancesAreSelected() {
         contextRunner.run(context -> {
             assertInstanceOf(DuoTuneParticipantLinkPolicy.class, context.getBean(ParticipantLinkPolicy.class));
             assertInstanceOf(DuoTuneMusicRoomPolicy.class, context.getBean(MusicRoomPolicy.class));
@@ -56,6 +69,14 @@ class MultiTuneFrameworkPolicyTest {
                     assertInstanceOf(DuoTuneParticipantLinkPolicy.class, context.getBean(ParticipantLinkPolicy.class));
                     assertInstanceOf(DuoTuneMusicRoomPolicy.class, context.getBean(MusicRoomPolicy.class));
                     assertInstanceOf(DuoTuneExperienceRecordingPolicy.class, context.getBean(ExperienceRecordingPolicy.class));
+                });
+
+        contextRunner
+                .withPropertyValues("framework.instance=partytune")
+                .run(context -> {
+                    assertInstanceOf(PartyTuneParticipantLinkPolicy.class, context.getBean(ParticipantLinkPolicy.class));
+                    assertInstanceOf(PartyTuneMusicRoomPolicy.class, context.getBean(MusicRoomPolicy.class));
+                    assertInstanceOf(PartyTuneExperienceRecordingPolicy.class, context.getBean(ExperienceRecordingPolicy.class));
                 });
     }
 
@@ -102,6 +123,10 @@ class MultiTuneFrameworkPolicyTest {
         assertFalse(policy.canStartPlayback(group, Set.of(1L, 99L)));
         assertTrue(policy.canStartPlayback(group, Set.of(1L, 3L)));
         assertTrue(policy.canStartPlayback(group, Set.of(1L, 2L, 3L, 4L)));
+
+        assertFalse(policy.canEnablePlayback(null, 1L));
+        assertFalse(policy.canControlPlayback(null, 1L));
+        assertFalse(policy.canStartPlayback(null, Set.of(1L, 2L)));
     }
 
     @Test

@@ -26,7 +26,10 @@ public class MultiTuneMusicRoomPolicy implements MusicRoomPolicy {
 
     @Override
     public boolean canStartPlayback(ParticipantGroup group, Set<Long> readyAccountIds) {
-        if (readyAccountIds == null || readyAccountIds.isEmpty()) return false;
+        if (group == null || group.participants() == null
+                || readyAccountIds == null || readyAccountIds.isEmpty()) {
+            return false;
+        }
         long readyMembers = group.participants().stream()
                 .map(participant -> participant.accountId())
                 .filter(Objects::nonNull)
@@ -52,7 +55,8 @@ public class MultiTuneMusicRoomPolicy implements MusicRoomPolicy {
     }
 
     private boolean isMember(ParticipantGroup group, Long accountId) {
-        return accountId != null && group.participants().stream()
-                .anyMatch(participant -> Objects.equals(participant.accountId(), accountId));
+        return group != null && group.participants() != null && accountId != null
+                && group.participants().stream()
+                        .anyMatch(participant -> Objects.equals(participant.accountId(), accountId));
     }
 }
