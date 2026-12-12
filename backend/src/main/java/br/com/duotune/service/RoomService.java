@@ -14,6 +14,8 @@ import br.com.duotune.repository.UserRepository;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.ErrorType;
 
@@ -210,6 +212,61 @@ public class RoomService {
                         room.participantGroup = updated;
                         room.version++;
                         publisher.publish(event.partyId(), state(event.partyId(), room));
+                    }
+                });
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onMultiTuneGroupParticipantsChanged(MultiTuneGroupParticipantsChangedEvent event) {
+        if (event == null || event.groupId() == null) return;
+        Room room = rooms.get(event.groupId());
+        if (room == null) return;
+        if (!event.active()) {
+            synchronized (room) {
+                if (room.playing) playbackChanged(room, position(room), false);
+                room.version++;
+                rooms.persist(event.groupId(), room, position(room));
+                rooms.remove(event.groupId());
+            }
+            return;
+        }
+
+        ParticipantGroup currentGroup = room.participantGroup;
+        if (currentGroup == null) return;
+        Long remainingAccountId = currentGroup.participants().stream()
+                .map(GroupParticipant::accountId)
+                .filter(Objects::nonNull)
+                .filter(id -> !Objects.equals(id, event.removedUserId()))
+                .findFirst()
+                .orElse(null);
+        if (remainingAccountId == null) return;
+
+        participantLinks.findActiveGroupFor(remainingAccountId)
+                .filter(updated -> Objects.equals(updated.id(), event.groupId()))
+                .ifPresent(updated -> {
+                    synchronized (room) {
+                        room.participantGroup = updated;
+                        boolean playbackUpdated = false;
+                        if (event.removedUserId() != null) {
+                            List<String> removedSessions = room.connections.entrySet().stream()
+                                    .filter(entry -> Objects.equals(entry.getValue().userId(), event.removedUserId()))
+                                    .map(Map.Entry::getKey)
+                                    .toList();
+                            for (String sessionId : removedSessions) {
+                                room.connections.remove(sessionId);
+                                rooms.unbindSession(sessionId, event.groupId());
+                            }
+                            room.ready.remove(event.removedUserId());
+                            if (room.playing && !playbackReady(room)) {
+                                playbackChanged(room, position(room), false);
+                                playbackUpdated = true;
+                            }
+                        }
+                        room.version++;
+                        if (playbackUpdated) {
+                            rooms.persist(event.groupId(), room, position(room));
+                        }
+                        publisher.publish(event.groupId(), state(event.groupId(), room));
                     }
                 });
     }
