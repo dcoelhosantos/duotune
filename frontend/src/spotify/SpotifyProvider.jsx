@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useFrameworkInstance } from "../framework/instance";
+import {
+  frameworkInstance,
+  useFrameworkInstance,
+} from "../framework/instance";
 import { applyRoomPlayback } from "./syncRoomAudio";
 import { SpotifyContext } from "./SpotifyContext";
 import { loadSpotifySdk, spotifyApi } from "./api";
@@ -93,7 +96,7 @@ export default function SpotifyProvider({ children }) {
         const Spotify = await loadSpotifySdk();
         if (disposed) return;
         player = new Spotify.Player({
-          name: "DuoTune",
+          name: frameworkInstance.brand.name,
           volume: 0.5,
           getOAuthToken: (callback) => {
             spotifyApi("token")

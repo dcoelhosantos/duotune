@@ -10,8 +10,8 @@ import { useEffect, useSyncExternalStore } from "react";
  * 1. FORMA AUTOMÁTICA (RECOMENDADA - Backend + Frontend juntos):
  *    Altere a propriedade `framework.instance` no arquivo do backend:
  *    `backend/src/main/resources/application.properties`
- *      - `framework.instance=partytune` -> Abre como PartyTune
  *      - `framework.instance=multitune` -> Abre como MultiTune
+ *      - `framework.instance=partytune` -> Abre como PartyTune
  *      - `framework.instance=duotune`   -> Abre como DuoTune
  *    O frontend consulta automaticamente o endpoint `GET /api/v1/framework/instance`
  *    e sincroniza toda a interface e as rotas com a instância ativa no backend.
@@ -19,7 +19,8 @@ import { useEffect, useSyncExternalStore } from "react";
  * 2. FORMA MANUAL NO FRONTEND (Sem precisar do backend rodando):
  *    - Defina `VITE_FRAMEWORK_INSTANCE=duotune`, `partytune` ou `multitune`
  *      no arquivo `.env` da pasta `frontend/`, OU
- *    - Altere a constante `FALLBACK_INSTANCE` logo abaixo para `"duotune"`, `"partytune"` ou `"multitune"`.
+ *    - Altere a constante `FALLBACK_INSTANCE` logo abaixo para `"duotune"`,
+ *      `"partytune"` ou `"multitune"`.
  * ============================================================================
  */
 const FALLBACK_INSTANCE = "multitune";
@@ -44,7 +45,9 @@ const INSTANCES = {
       registerDescription:
         "Crie sua conta e comece a compartilhar sua trilha sonora.",
       sectionTitle: "Seu Duo",
+      groupLabel: "Seu Duo",
       roomLabel: "Sala Musical",
+      matchLabel: "Match Musical",
       albumLabel: "Álbum de Memórias",
     },
     features: {
@@ -52,7 +55,9 @@ const INSTANCES = {
       playlistFusion: true,
       trackDedication: true,
       duoManagement: true,
+      groupManagement: false,
       sharedPartnerPlaylists: true,
+      publicPrivatePlaylists: false,
       memoryAlbum: true,
       finalQueuePlaylist: false,
       guestAccess: false,
@@ -76,7 +81,9 @@ const INSTANCES = {
       registerDescription:
         "Cadastre-se como DJ para abrir salas de festa, moderar sugestões dos convidados e salvar a playlist oficial do evento.",
       sectionTitle: "Sua Festa",
+      groupLabel: "Sua Festa",
       roomLabel: "Sala da Festa",
+      matchLabel: "Match Musical",
       albumLabel: "Álbum da Festa",
     },
     features: {
@@ -84,7 +91,9 @@ const INSTANCES = {
       playlistFusion: false,
       trackDedication: false,
       duoManagement: false,
+      groupManagement: false,
       sharedPartnerPlaylists: false,
+      publicPrivatePlaylists: false,
       memoryAlbum: true,
       finalQueuePlaylist: true,
       guestAccess: true,
@@ -103,12 +112,14 @@ const INSTANCES = {
       tagline: "Música é melhor em grupo.",
       loginSubtitle: "Entre no seu grupo MultiTune",
       loginDescription:
-        "Compartilhe música, fotos e conversas com as pessoas do seu grupo.",
+        "Reúna de 3 a 10 amigos para curtir a sala musical com votação na fila, descobrir o match coletivo, compartilhar playlists públicas e guardar álbuns com conversas.",
       registerSubtitle: "Junte-se ao MultiTune",
       registerDescription:
-        "Crie sua conta para compartilhar experiências musicais em grupo.",
-      sectionTitle: "Seu grupo",
+        "Crie sua conta para formar grupos de 3 a 10 participantes e viver experiências musicais colaborativas.",
+      sectionTitle: "Seu Grupo",
+      groupLabel: "Meu Grupo",
       roomLabel: "Sala Musical",
+      matchLabel: "Match do Grupo",
       albumLabel: "Álbuns de Memórias",
     },
     features: {
@@ -116,7 +127,9 @@ const INSTANCES = {
       playlistFusion: false,
       trackDedication: false,
       duoManagement: false,
+      groupManagement: true,
       sharedPartnerPlaylists: false,
+      publicPrivatePlaylists: true,
       memoryAlbum: true,
       finalQueuePlaylist: false,
       guestAccess: false,
@@ -218,7 +231,7 @@ export function useFrameworkInstance() {
 }
 
 /**
- * Proxy que reflete sempre a instância ativa atual,
+ * Proxy que reflete sempre a instância ativa atual (`duotune`, `partytune` ou `multitune`),
  * permitindo leitura direta (`frameworkInstance.brand`, `frameworkInstance.features`).
  */
 export const frameworkInstance = new Proxy(INSTANCES[FALLBACK_INSTANCE], {

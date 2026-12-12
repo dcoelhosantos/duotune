@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import Profile from "./pages/Profile";
 import GuestJoin from "./partytune/GuestJoin";
+import MultiTuneGroup from "./multitune/MultiTuneGroup";
 import {
   Navigate,
   Route,
@@ -61,6 +62,9 @@ function App() {
             )}
             {features.duoManagement && (
               <Route path="/duo" element={<ManageDuo />} />
+            )}
+            {features.groupManagement && (
+              <Route path="/grupo" element={<MultiTuneGroup />} />
             )}
             {features.memoryAlbum && (
               <Route path="/memorias" element={<MemoryAlbum />} />

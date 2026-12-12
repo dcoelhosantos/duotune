@@ -9,7 +9,7 @@ export default function Topbar() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
-  const { features, isPartyTune } = useFrameworkInstance();
+  const { features, isPartyTune, isMultiTune } = useFrameworkInstance();
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -74,7 +74,9 @@ export default function Topbar() {
             placeholder={
               isPartyTune
                 ? "Buscar músicas para a festa..."
-                : "O que você quer ouvir?"
+                : isMultiTune
+                  ? "Buscar músicas para o grupo..."
+                  : "O que você quer ouvir?"
             }
             className="w-full bg-gray-900 text-white rounded-full py-3 pl-12 pr-4 border border-gray-800 focus:outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500 transition-all"
           />
@@ -114,8 +116,8 @@ export default function Topbar() {
                 Gerenciar Perfil
               </Link>
 
-              {features.duoManagement ? (
-                hasDuo ? (
+              {features.duoManagement &&
+                (hasDuo ? (
                   <Link
                     to="/duo"
                     onClick={() => setIsDropdownOpen(false)}
@@ -140,8 +142,19 @@ export default function Topbar() {
                       Aceitar Convite
                     </Link>
                   </>
-                )
-              ) : (
+                ))}
+
+              {features.groupManagement && (
+                <Link
+                  to="/grupo"
+                  onClick={() => setIsDropdownOpen(false)}
+                  className="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                >
+                  Gerenciar Grupo
+                </Link>
+              )}
+
+              {features.guestAccess && (
                 <Link
                   to="/festa/entrar"
                   onClick={() => setIsDropdownOpen(false)}

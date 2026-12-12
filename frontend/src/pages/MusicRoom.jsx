@@ -78,22 +78,30 @@ function Avatar({ member, online }) {
 }
 
 function MusicRoomHeading() {
-  const { brand, isPartyTune } = useFrameworkInstance();
+  const { brand, isPartyTune, isMultiTune } = useFrameworkInstance();
   return (
     <DuoPageHeading
-      eyebrow={isPartyTune ? "Cabine do DJ & Convidados" : "Seu espaço a dois"}
+      eyebrow={
+        isPartyTune
+          ? "Cabine do DJ & Convidados"
+          : isMultiTune
+            ? "Sala coletiva do grupo"
+            : "Seu espaço a dois"
+      }
       title={brand.roomLabel}
       description={
         isPartyTune
           ? "Comande a fila oficial, o player e os pedidos enviados pelos convidados da festa."
-          : "A conversa de vocês também faz parte da trilha sonora."
+          : isMultiTune
+            ? "Ouçam juntos em sincronia e decidam as próximas músicas da fila por votação."
+            : "A conversa de vocês também faz parte da trilha sonora."
       }
     />
   );
 }
 
 export default function MusicRoom() {
-  const { isPartyTune } = useFrameworkInstance();
+  const { isPartyTune, isMultiTune } = useFrameworkInstance();
   const { connected: spotifyConnected, loading: spotifyLoading } = useSpotify();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const {
@@ -278,11 +286,35 @@ export default function MusicRoom() {
     return (
       <div className="mx-auto max-w-5xl space-y-6 pb-10">
         <MusicRoomHeading />
-        <DuoEmptyState
-          icon={<FiHeadphones size={36} />}
-          title="Uma sala feita para dois"
-          description="Forme seu Duo para ter um espaço para conversar e compartilhar música com alguém especial."
-        />
+        {isMultiTune ? (
+          <section className="rounded-3xl border border-gray-800 bg-gray-950 px-6 py-14 text-center text-white">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-fuchsia-500/10 text-fuchsia-400">
+              <FiHeadphones size={36} aria-hidden="true" />
+            </div>
+            <h2 className="text-2xl font-bold">
+              Uma sala coletiva para o seu grupo
+            </h2>
+            <p className="mx-auto mt-3 max-w-lg leading-relaxed text-gray-400">
+              Forme ou associe-se a um grupo MultiTune ativo (de 3 a 10
+              participantes) para ouvir músicas em sincronia e votar nas
+              próximas faixas da fila.
+            </p>
+            <div className="mt-7 flex justify-center">
+              <Link
+                to="/grupo"
+                className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-fuchsia-500"
+              >
+                <FiUsers size={18} aria-hidden="true" /> Ir para Meu Grupo
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <DuoEmptyState
+            icon={<FiHeadphones size={36} />}
+            title="Uma sala feita para dois"
+            description="Forme seu Duo para ter um espaço para conversar e compartilhar música com alguém especial."
+          />
+        )}
       </div>
     );
 

@@ -1,5 +1,6 @@
 import {
   FiHeadphones,
+  FiHeart,
   FiHome,
   FiUsers,
   FiLayers,
@@ -47,6 +48,20 @@ export default function Sidebar() {
           <p className="sr-only md:not-sr-only md:mb-4 text-xs font-semibold uppercase tracking-widest text-gray-500">
             {brand.sectionTitle}
           </p>
+
+          {features.groupManagement && (
+            <NavLink
+              to="/grupo"
+              title={brand.groupLabel}
+              className={({ isActive }) =>
+                `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
+              }
+            >
+              <FiUsers size={24} className="shrink-0" />
+              <span className="sr-only md:not-sr-only">{brand.groupLabel}</span>
+            </NavLink>
+          )}
+
           <NavLink
             to="/sala"
             title={
@@ -79,18 +94,27 @@ export default function Sidebar() {
                   Cabine conectada
                 </span>
               )}
+              {isMultiTune && joined && (
+                <span className="mt-1 block text-xs text-emerald-300">
+                  Na sala do grupo
+                </span>
+              )}
             </span>
           </NavLink>
 
           {features.musicalMatch && (
             <NavLink
               to="/match"
-              title={isMultiTune ? "Match Musical Coletivo" : "Match Musical"}
+              title={isMultiTune ? "Match Musical Coletivo" : brand.matchLabel}
               className={({ isActive }) =>
                 `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
               }
             >
-              <FiUsers size={24} className="shrink-0" />
+              {isMultiTune ? (
+                <FiHeart size={24} className="shrink-0" />
+              ) : (
+                <FiUsers size={24} className="shrink-0" />
+              )}
               <span className="sr-only md:not-sr-only">
                 {isMultiTune ? "Match do Grupo" : "Match Musical"}
               </span>

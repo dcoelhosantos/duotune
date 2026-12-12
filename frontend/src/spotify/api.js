@@ -1,3 +1,5 @@
+import { frameworkInstance } from "../framework/instance";
+
 export async function spotifyApi(path, options = {}) {
   let response;
   try {
@@ -12,7 +14,7 @@ export async function spotifyApi(path, options = {}) {
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new Error(
-      "Não foi possível conectar ao servidor do DuoTune. Verifique se o frontend e o backend estão rodando e tente novamente.",
+      `Não foi possível conectar ao servidor do ${frameworkInstance.brand.name}. Verifique se o frontend e o backend estão rodando e tente novamente.`,
       { cause: error },
     );
   }
@@ -22,7 +24,7 @@ export async function spotifyApi(path, options = {}) {
   if (!response.ok) {
     const error = new Error(
       response.status === 401
-        ? "Sua sessão expirou. Entre novamente no DuoTune."
+        ? `Sua sessão expirou. Entre novamente no ${frameworkInstance.brand.name}.`
         : data.message ||
             "Não foi possível acessar a integração com o Spotify. Tente novamente.",
     );
