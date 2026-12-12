@@ -129,6 +129,40 @@ public class RoomService {
         }
     }
 
+    public State enqueueVotedTrack(ParticipantGroup group, TrackCatalog.Track track, Long addedByUserId) {
+        Room room = rooms.getOrCreate(group);
+        synchronized (room) {
+            if (room.queue.size() >= 99) {
+                throw new ApplicationException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
+            }
+            room.queue.add(new QueueEntry(UUID.randomUUID().toString(), track, addedByUserId));
+            if (room.queue.size() == 1) playbackChanged(room, 0, false);
+            return publish(group.id(), room);
+        }
+    }
+
+    public int onlineMemberCount(ParticipantGroup group) {
+        if (group == null || group.id() == null || group.participants() == null) return 0;
+        Room room = rooms.get(group.id());
+        if (room == null) return 0;
+        Set<Long> memberIds = group.participants().stream()
+                .map(GroupParticipant::accountId)
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        synchronized (room) {
+            return (int) online(room).stream().filter(memberIds::contains).count();
+        }
+    }
+
+    public boolean isOnlineInGroup(Long groupId, Long userId) {
+        if (groupId == null || userId == null) return false;
+        Room room = rooms.get(groupId);
+        if (room == null) return false;
+        synchronized (room) {
+            return online(room).contains(userId);
+        }
+    }
+
     @Transactional(readOnly = true)
     public State chat(String email, ChatRequest request) {
         User user = user(email);
