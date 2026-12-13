@@ -56,10 +56,12 @@ export function useRoomConnection(autoJoin = false) {
     window.addEventListener("profile-updated", updateDuo);
     window.addEventListener("storage", updateDuo);
     window.addEventListener("party-updated", resetRoomSession);
+    window.addEventListener("multitune-group-updated", resetRoomSession);
     return () => {
       window.removeEventListener("profile-updated", updateDuo);
       window.removeEventListener("storage", updateDuo);
       window.removeEventListener("party-updated", resetRoomSession);
+      window.removeEventListener("multitune-group-updated", resetRoomSession);
     };
   }, []);
 
@@ -271,7 +273,10 @@ export function useRoomConnection(autoJoin = false) {
       pending = true;
       try {
         const current = await roomApi("", { signal: abort.signal });
-        if (active) setSnapshot(current.state);
+        if (active) {
+          setInfo(current);
+          setSnapshot(current.state);
+        }
       } catch (err) {
         // Não anunciar presença antiga quando não foi possível verificá-la.
         if (active && err.name !== "AbortError") setSnapshot(null);
@@ -318,6 +323,12 @@ export function useRoomConnection(autoJoin = false) {
         !previous || state.version >= previous.version ? state : previous,
       );
   }
+  const reload = useCallback(() => {
+    endedRef.current = false;
+    setError("");
+    setStatus("loading");
+    setAttempt((value) => value + 1);
+  }, []);
   const updateSnapshot = useCallback((state) => {
     setSnapshot((previous) =>
       !previous || state.version >= previous.version ? state : previous,
@@ -331,6 +342,7 @@ export function useRoomConnection(autoJoin = false) {
     joined: wanted,
     join,
     leave,
+    reload,
     send,
     updateSnapshot,
     clientId,

@@ -24,6 +24,7 @@ import {
   FiX,
 } from "react-icons/fi";
 import { useFrameworkInstance } from "../framework/instance";
+import MultiTuneVotingPanel from "../multitune/MultiTuneVotingPanel";
 import ClosePartyModal from "../partytune/ClosePartyModal";
 import DjModerationPanel from "../partytune/DjModerationPanel";
 import DjPhotoModerationPanel from "../partytune/DjPhotoModerationPanel";
@@ -112,12 +113,14 @@ export default function MusicRoom() {
     joined,
     join,
     leave,
+    reload,
     prepareAudio,
     send,
     track,
     position,
     audioReady,
     bothReady,
+    readyCount,
     enableAudio,
     needsAudioAction,
     playbackError,
@@ -141,11 +144,14 @@ export default function MusicRoom() {
   const chatRef = useRef(null);
   const inputRef = useRef(null);
   const followChat = useRef(true);
+  const retriedUnpairedRef = useRef(false);
   const active = status === "connected";
   const connecting = ["loading", "connecting", "reconnecting"].includes(status);
   const messages = snapshot?.messages;
   const onlineIds = snapshot?.onlineUserIds || [];
   const onlineCount = onlineIds.length;
+  const readyIds = (snapshot?.readyUsers || []).map((user) => user.userId);
+  const memberCount = info?.members?.length || 0;
   const partyDjMember = isPartyTune
     ? info?.members.find((member) => member.id === info.currentUserId) || null
     : null;
@@ -162,7 +168,9 @@ export default function MusicRoom() {
     status === "unpaired"
       ? isPartyTune
         ? "Cabine em espera"
-        : "Duo não formado"
+        : isMultiTune
+          ? "Grupo não ativo"
+          : "Duo não formado"
       : labels[status];
 
   const playbackRevision = snapshot?.playback?.revision;
@@ -255,6 +263,14 @@ export default function MusicRoom() {
   }
 
   useEffect(() => {
+    if (retriedUnpairedRef.current) return;
+    if (status === "unpaired" && !isPartyTune) {
+      retriedUnpairedRef.current = true;
+      reload();
+    }
+  }, [status, isPartyTune, reload]);
+
+  useEffect(() => {
     if (followChat.current && chatRef.current)
       chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [messages]);
@@ -299,13 +315,20 @@ export default function MusicRoom() {
               participantes) para ouvir músicas em sincronia e votar nas
               próximas faixas da fila.
             </p>
-            <div className="mt-7 flex justify-center">
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link
                 to="/grupo"
                 className="inline-flex items-center gap-2 rounded-xl bg-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-fuchsia-500"
               >
                 <FiUsers size={18} aria-hidden="true" /> Ir para Meu Grupo
               </Link>
+              <button
+                type="button"
+                onClick={reload}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-700 bg-gray-900 px-5 py-3 text-sm font-semibold text-gray-200 transition hover:border-gray-500 hover:text-white"
+              >
+                <FiRefreshCw size={16} aria-hidden="true" /> Verificar novamente
+              </button>
             </div>
           </section>
         ) : (
@@ -482,10 +505,37 @@ export default function MusicRoom() {
         <div className="min-w-0 space-y-5">
           <section
             aria-label={
-              isPartyTune ? "Participantes da Festa" : "Participantes do Duo"
+              isPartyTune
+                ? "Participantes da Festa"
+                : isMultiTune
+                  ? "Participantes do Grupo"
+                  : "Participantes do Duo"
             }
             className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-800 bg-gray-950/60 px-5 py-4"
           >
+            {isMultiTune && info && (
+              <div className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-gray-800/80 pb-3 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-gray-200">
+                  <FiUsers size={14} className="text-fuchsia-400" />
+                  Grupo · {memberCount} participantes
+                </span>
+                <div className="flex flex-wrap items-center gap-2 text-gray-400">
+                  <span>
+                    {onlineCount} de {memberCount} na sala
+                  </span>
+                  <span>·</span>
+                  <span
+                    className={
+                      bothReady ? "text-emerald-300" : "text-gray-400"
+                    }
+                  >
+                    {readyCount === 1
+                      ? "1 player pronto"
+                      : `${readyCount} players prontos`}
+                  </span>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-5">
               {isPartyTune && info ? (
                 <>
@@ -545,37 +595,41 @@ export default function MusicRoom() {
                   )}
                 </>
               ) : (
-                info?.members.map((member, index) => (
-                  <div
-                    key={member.id ?? `${member.name}-${index}`}
-                    className="flex min-w-0 items-center gap-3"
-                  >
-                    <Avatar
-                      member={member}
-                      online={
-                        member.id ? onlineIds.includes(member.id) : true
-                      }
-                    />
-                    <div>
-                      <p className="max-w-40 truncate text-sm font-semibold">
-                        {member.id === info.currentUserId
-                          ? `${member.name.split(" ")[0]} (você)`
-                          : member.name.split(" ")[0]}
-                      </p>
-                      <p
-                        className={`mt-0.5 text-xs ${!member.id || onlineIds.includes(member.id) ? "text-emerald-400" : "text-gray-500"}`}
-                      >
-                        {!member.id
-                          ? "Convidado na festa"
-                          : onlineIds.includes(member.id)
-                            ? "Na sala"
-                            : snapshot
-                              ? "Fora da sala"
-                              : "Presença indisponível"}
-                      </p>
+                info?.members.map((member, index) => {
+                  const memberOnline = member.id
+                    ? onlineIds.includes(member.id)
+                    : true;
+                  const memberReady =
+                    isMultiTune && member.id && readyIds.includes(member.id);
+                  return (
+                    <div
+                      key={member.id ?? `${member.name}-${index}`}
+                      className="flex min-w-0 items-center gap-3"
+                    >
+                      <Avatar member={member} online={memberOnline} />
+                      <div>
+                        <p className="max-w-40 truncate text-sm font-semibold">
+                          {member.id === info.currentUserId
+                            ? `${member.name.split(" ")[0]} (você)`
+                            : member.name.split(" ")[0]}
+                        </p>
+                        <p
+                          className={`mt-0.5 text-xs ${memberReady ? "text-fuchsia-300" : memberOnline ? "text-emerald-400" : "text-gray-500"}`}
+                        >
+                          {!member.id
+                            ? "Convidado na festa"
+                            : memberReady
+                              ? "Player pronto"
+                              : memberOnline
+                                ? "Na sala"
+                                : snapshot
+                                  ? "Fora da sala"
+                                  : "Presença indisponível"}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
               {!info &&
                 (isPartyTune ? (
@@ -602,7 +656,11 @@ export default function MusicRoom() {
                     </span>
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-400">Carregando seu Duo...</p>
+                  <p className="text-sm text-gray-400">
+                    {isMultiTune
+                      ? "Carregando seu grupo..."
+                      : "Carregando seu Duo..."}
+                  </p>
                 ))}
             </div>
             {isPartyTune && activeParty && (
@@ -632,10 +690,19 @@ export default function MusicRoom() {
             <div className="flex items-center justify-between text-xs text-purple-200/70">
               <span className="inline-flex items-center gap-2">
                 <FiHeadphones />{" "}
-                {isPartyTune ? "Som oficial da festa" : "O som de vocês"}
+                {isPartyTune
+                  ? "Som oficial da festa"
+                  : isMultiTune
+                    ? "Som coletivo do grupo"
+                    : "O som de vocês"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <FiLock /> {isPartyTune ? "Controle do DJ" : "Sala privada"}
+                <FiLock />{" "}
+                {isPartyTune
+                  ? "Controle do DJ"
+                  : isMultiTune
+                    ? "Votação na fila"
+                    : "Sala privada"}
               </span>
             </div>
             <div
@@ -665,7 +732,7 @@ export default function MusicRoom() {
                 )}
               </div>
             </div>
-            {isPartyTune && active && track && (
+            {(isPartyTune || isMultiTune) && active && track && (
               <span
                 className={`mb-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
                   isPlaying
@@ -683,14 +750,16 @@ export default function MusicRoom() {
               {track?.title ||
                 (isPartyTune
                   ? "A pista está pronta para o próximo som"
-                  : "Toda boa trilha começa com vocês")}
+                  : isMultiTune
+                    ? "Votem na próxima música do grupo"
+                    : "Toda boa trilha começa com vocês")}
             </h2>
-            {isPartyTune && track?.artist && (
+            {(isPartyTune || isMultiTune) && track?.artist && (
               <p className="mt-1 text-sm font-medium text-fuchsia-200/80">
                 {track.artist}
               </p>
             )}
-            {isPartyTune && active && track ? (
+            {(isPartyTune || isMultiTune) && active && track ? (
               <div className="mt-5 flex flex-col items-center gap-3">
                 <div className="flex items-center justify-center gap-3">
                   <button
@@ -725,14 +794,18 @@ export default function MusicRoom() {
                 {active
                   ? isPartyTune
                     ? "Sua sala da festa está aberta. Adicione músicas ou playlists na fila abaixo para começar."
-                    : "Sua sala está aberta. Use o chat para trocar ideias e combinar a próxima música."
+                    : isMultiTune
+                      ? "A sala do grupo está aberta. Sugira músicas na votação abaixo e use o chat para combinar com a galera."
+                      : "Sua sala está aberta. Use o chat para trocar ideias e combinar a próxima música."
                   : isPartyTune
                     ? activeParty
                       ? connecting
                         ? "Conectando à cabine da festa para liberar a fila e o player..."
                         : "A conexão com a cabine foi interrompida. Reconecte para continuar comandando a festa."
                       : "Inicie a festa para abrir a cabine, gerar o código dos convidados e comandar a fila."
-                    : "Entre na sala e encontre seu Duo em um espaço só de vocês."}
+                    : isMultiTune
+                      ? "Entre na sala para ouvir músicas em sincronia e votar com o seu grupo."
+                      : "Entre na sala e encontre seu Duo em um espaço só de vocês."}
               </p>
             )}
             {!active &&
@@ -752,9 +825,13 @@ export default function MusicRoom() {
                 <FiWifi />
                 {isPartyTune
                   ? "Cabine da festa online"
-                  : onlineCount === 2
-                    ? "Vocês dois estão por aqui"
-                    : "Esperando seu Duo entrar"}
+                  : isMultiTune
+                    ? onlineCount >= 2
+                      ? `${onlineCount} de ${memberCount} participantes estão na sala`
+                      : "Esperando mais participantes do grupo entrarem"
+                    : onlineCount === 2
+                      ? "Vocês dois estão por aqui"
+                      : "Esperando seu Duo entrar"}
               </p>
             )}
             <div className="mx-auto mt-8 max-w-md rounded-xl border border-white/5 bg-white/[0.03] p-3 text-xs leading-relaxed text-gray-400">
@@ -768,6 +845,12 @@ export default function MusicRoom() {
                     A reprodução fica disponível quando o DJ conectar sua conta
                     Spotify Premium.
                   </p>
+                )
+              ) : isMultiTune ? (
+                bothReady ? (
+                  `${readyCount} players estão prontos. Usem o player para ouvir juntos em sincronia.`
+                ) : (
+                  `A reprodução fica disponível quando pelo menos 2 participantes estiverem na sala com Spotify Premium conectado (${readyCount}/2 prontos).`
                 )
               ) : bothReady ? (
                 "Os dois players estão prontos. Usem o player abaixo para ouvir juntos."
@@ -804,6 +887,9 @@ export default function MusicRoom() {
           </section>
 
           <RoomQueue />
+          {isMultiTune && (
+            <MultiTuneVotingPanel active={active} onlineCount={onlineCount} />
+          )}
         </div>
 
         {isPartyTune ? (
@@ -819,7 +905,7 @@ export default function MusicRoom() {
           </div>
         ) : (
         <section
-          aria-label="Chat do Duo"
+          aria-label={isMultiTune ? "Chat do Grupo" : "Chat do Duo"}
           className="flex h-[34rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-800 bg-gray-950 xl:sticky xl:top-0 xl:h-[clamp(32rem,100cqh,42rem)]"
         >
           <header className="flex items-center justify-between shrink-0 border-b border-gray-800 px-4 py-3">
@@ -829,15 +915,13 @@ export default function MusicRoom() {
               </span>
               <div>
                 <h2 className="font-semibold">
-                  {isPartyTune ? "Mural da Festa" : "Conversa do Duo"}
+                  {isMultiTune ? "Conversa do Grupo" : "Conversa do Duo"}
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
                   {active
-                    ? isPartyTune
-                      ? "Sala ativa"
-                      : `${onlineCount} de 2 na sala`
-                    : isPartyTune
-                      ? "Espaço da festa"
+                    ? `${onlineCount} de ${isMultiTune ? memberCount : 2} na sala`
+                    : isMultiTune
+                      ? "Um espaço para o grupo"
                       : "Um espaço para vocês"}
                 </p>
               </div>
@@ -871,8 +955,12 @@ export default function MusicRoom() {
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-gray-500">
                   {active
-                    ? "Um pedido de música, uma lembrança ou só um “saudade”. Esse espaço é de vocês."
-                    : "Entre na sala para conversar com seu Duo em tempo real."}
+                    ? isMultiTune
+                      ? "Combine a próxima música, comente os votos ou mande um oi para a galera."
+                      : "Um pedido de música, uma lembrança ou só um “saudade”. Esse espaço é de vocês."
+                    : isMultiTune
+                      ? "Entre na sala para conversar com o grupo em tempo real."
+                      : "Entre na sala para conversar com seu Duo em tempo real."}
                 </p>
               </div>
             ) : (
@@ -967,7 +1055,7 @@ export default function MusicRoom() {
               ))}
             </div>
             <label htmlFor="room-message" className="sr-only">
-              Mensagem para seu Duo
+              {isMultiTune ? "Mensagem para o grupo" : "Mensagem para seu Duo"}
             </label>
             <div className="flex items-end gap-2 rounded-xl border border-gray-700 bg-gray-900 p-2 focus-within:border-fuchsia-500/70">
               <textarea
@@ -994,7 +1082,9 @@ export default function MusicRoom() {
                 }}
                 placeholder={
                   active
-                    ? "Escreva algo para seu Duo..."
+                    ? isMultiTune
+                      ? "Escreva algo para o grupo..."
+                      : "Escreva algo para seu Duo..."
                     : "Entre na sala para conversar"
                 }
                 className="min-w-0 flex-1 resize-none bg-transparent p-1 text-sm text-gray-100 outline-none placeholder:text-gray-600 disabled:cursor-not-allowed"
