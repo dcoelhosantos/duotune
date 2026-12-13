@@ -5,19 +5,15 @@ import {
   FiCheckCircle,
   FiClock,
   FiCopy,
-  FiHeadphones,
-  FiHeart,
-  FiImage,
   FiKey,
   FiLink2,
   FiLogOut,
-  FiMusic,
   FiPlusCircle,
   FiRefreshCw,
   FiUsers,
   FiX,
 } from "react-icons/fi";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import DuoPageHeading from "../components/DuoPageHeading";
 import {
   createMultiTuneGroup,
@@ -44,6 +40,14 @@ function formatDate(value) {
     month: "2-digit",
     year: "numeric",
   });
+}
+
+function participantIdsKey(group) {
+  return (group?.participants || [])
+    .map((participant) => participant.userId)
+    .filter((id) => id != null)
+    .sort((a, b) => a - b)
+    .join(",");
 }
 
 function ParticipantItem({ participant, isCurrentUser }) {
@@ -116,6 +120,21 @@ export default function MultiTuneGroup() {
   const [notice, setNotice] = useState("");
   const [copiedType, setCopiedType] = useState(null);
   const copyTimerRef = useRef(null);
+  const groupSummaryRef = useRef({
+    ready: null,
+    participantsCount: null,
+    participantIds: "",
+  });
+
+  const currentParticipantIds = participantIdsKey(group);
+
+  useEffect(() => {
+    groupSummaryRef.current = {
+      ready: group?.ready ?? null,
+      participantsCount: group?.participantsCount ?? null,
+      participantIds: currentParticipantIds,
+    };
+  }, [group?.ready, group?.participantsCount, currentParticipantIds]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -140,6 +159,50 @@ export default function MultiTuneGroup() {
 
     return () => controller.abort();
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (!group?.id) return undefined;
+    let active = true;
+    let controller = null;
+
+    async function pollGroup() {
+      if (document.visibilityState === "hidden") return;
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const latest = await getCurrentMultiTuneGroup(controller.signal);
+        if (!active || controller.signal.aborted) return;
+        const previous = groupSummaryRef.current;
+        const changed =
+          previous.ready !== (latest?.ready ?? null) ||
+          previous.participantsCount !== (latest?.participantsCount ?? null) ||
+          previous.participantIds !== participantIdsKey(latest);
+        setGroup(latest);
+        if (changed) {
+          window.dispatchEvent(new Event("multitune-group-updated"));
+        }
+      } catch {
+        // Ignora falha transitória no polling silencioso.
+      }
+    }
+
+    const timer = setInterval(() => {
+      void pollGroup();
+    }, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void pollGroup();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      controller?.abort();
+    };
+  }, [group?.id]);
 
   useEffect(() => {
     return () => {
@@ -692,95 +755,6 @@ export default function MultiTuneGroup() {
           </section>
         </>
       )}
-
-      <section aria-labelledby="multitune-group-shortcuts" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="multitune-group-shortcuts"
-            className="text-sm font-semibold uppercase tracking-widest text-gray-400"
-          >
-            Experiências do MultiTune
-          </h2>
-          {group && (
-            <span
-              className={`text-xs font-medium ${group.ready ? "text-emerald-300" : "text-amber-300"}`}
-            >
-              {group.ready
-                ? "Todas liberadas para o seu grupo"
-                : `Liberam ao atingir ${group.minParticipants} participantes`}
-            </span>
-          )}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            to="/sala"
-            className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-4 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-          >
-            <FiHeadphones
-              size={20}
-              className="mb-3 text-fuchsia-400"
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-              Sala Musical
-            </h3>
-            <p className="mt-1 text-xs text-gray-400">
-              Reprodução coletiva e votação de faixas na fila.
-            </p>
-          </Link>
-
-          <Link
-            to="/match"
-            className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-4 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-          >
-            <FiHeart
-              size={20}
-              className="mb-3 text-fuchsia-400"
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-              Match do Grupo
-            </h3>
-            <p className="mt-1 text-xs text-gray-400">
-              Afinidade musical coletiva entre todos os integrantes.
-            </p>
-          </Link>
-
-          <Link
-            to="/"
-            className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-4 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-          >
-            <FiMusic
-              size={20}
-              className="mb-3 text-fuchsia-400"
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-              Playlists
-            </h3>
-            <p className="mt-1 text-xs text-gray-400">
-              Biblioteca com playlists públicas do grupo e privadas.
-            </p>
-          </Link>
-
-          <Link
-            to="/memorias"
-            className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-4 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-          >
-            <FiImage
-              size={20}
-              className="mb-3 text-fuchsia-400"
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-              Álbuns de Memórias
-            </h3>
-            <p className="mt-1 text-xs text-gray-400">
-              Múltiplos álbuns de fotos com conversa em cada registro.
-            </p>
-          </Link>
-        </div>
-      </section>
 
       {showLeaveModal && group && (
         <div
