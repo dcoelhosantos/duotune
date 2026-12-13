@@ -26,11 +26,12 @@ import DedicateTrackModal from "../components/DedicateTrackModal";
 import { useFrameworkInstance } from "../framework/instance";
 
 export default function PlaylistDetails() {
-  const { features, isPartyTune } = useFrameworkInstance();
+  const { features, isPartyTune, isMultiTune } = useFrameworkInstance();
   const { id } = useParams();
   const navigate = useNavigate();
   const { status: roomStatus } = useRoom();
   const roomConnected = roomStatus === "connected";
+  const canAddDirectlyToQueue = !isMultiTune;
   const [showRoomPlaylist, setShowRoomPlaylist] = useState(false);
   const {
     playPlaylist,
@@ -303,72 +304,79 @@ export default function PlaylistDetails() {
                 </button>
               )}
 
-              <div className="relative z-50">
-                <button
-                  onClick={() => setPlaylistMenuOpen(!playlistMenuOpen)}
-                  className="w-10 h-10 rounded-full text-white flex items-center justify-center hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  <FiMoreVertical size={24} />
-                </button>
+              {(isOwner || canAddDirectlyToQueue) && (
+                <div className="relative z-50">
+                  <button
+                    onClick={() => setPlaylistMenuOpen(!playlistMenuOpen)}
+                    aria-label="Mais opções da playlist"
+                    className="w-10 h-10 rounded-full text-white flex items-center justify-center hover:bg-gray-800 transition-colors cursor-pointer"
+                  >
+                    <FiMoreVertical size={24} />
+                  </button>
 
-                {playlistMenuOpen && (
-                  <div className="absolute left-0 mt-2 w-56 bg-gray-900 border border-gray-700 rounded-lg shadow-xl py-2 text-sm text-gray-300">
-                    {isOwner && (
-                      <Link
-                        to="/buscar"
-                        state={{ autoFocus: true }}
-                        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left cursor-pointer"
-                      >
-                        <FiPlus size={18} /> Adicionar músicas
-                      </Link>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={!roomConnected}
-                      title={
-                        roomConnected
-                          ? "Selecionar músicas para a sala"
-                          : isPartyTune
-                            ? "Inicie uma festa para adicionar músicas à fila"
-                            : "Entre na sala musical para adicionar músicas à fila"
-                      }
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setPlaylistMenuOpen(false);
-                        setShowRoomPlaylist(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 enabled:hover:bg-gray-800 transition-colors text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <FiList size={18} /> Adicionar à fila
-                    </button>
-
-                    {!roomConnected && (
-                      <p className="px-4 pb-2 text-xs text-gray-400">
-                        {isPartyTune
-                          ? "Inicie uma festa para adicionar músicas."
-                          : "Entre na sala musical para adicionar músicas."}
-                      </p>
-                    )}
-
-                    {isOwner && (
-                      <>
-                        <div className="h-px bg-gray-700 my-1"></div>
-                        <button
-                          onClick={() => {
-                            setPlaylistMenuOpen(false);
-                            setDeleteError("");
-                            setShowDeleteModal(true);
-                          }}
-                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left text-red-400 cursor-pointer"
+                  {playlistMenuOpen && (
+                    <div className="absolute left-0 mt-2 w-56 bg-gray-900 border border-gray-700 rounded-lg shadow-xl py-2 text-sm text-gray-300">
+                      {isOwner && (
+                        <Link
+                          to="/buscar"
+                          state={{ autoFocus: true }}
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left cursor-pointer"
                         >
-                          <FiTrash2 size={18} /> Excluir playlist
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+                          <FiPlus size={18} /> Adicionar músicas
+                        </Link>
+                      )}
+
+                      {canAddDirectlyToQueue && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!roomConnected}
+                            title={
+                              roomConnected
+                                ? "Selecionar músicas para a sala"
+                                : isPartyTune
+                                  ? "Inicie uma festa para adicionar músicas à fila"
+                                  : "Entre na sala musical para adicionar músicas à fila"
+                            }
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              setPlaylistMenuOpen(false);
+                              setShowRoomPlaylist(true);
+                            }}
+                            className="w-full flex items-center gap-3 px-4 py-3 enabled:hover:bg-gray-800 transition-colors text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <FiList size={18} /> Adicionar à fila
+                          </button>
+
+                          {!roomConnected && (
+                            <p className="px-4 pb-2 text-xs text-gray-400">
+                              {isPartyTune
+                                ? "Inicie uma festa para adicionar músicas."
+                                : "Entre na sala musical para adicionar músicas."}
+                            </p>
+                          )}
+                        </>
+                      )}
+
+                      {isOwner && (
+                        <>
+                          <div className="h-px bg-gray-700 my-1"></div>
+                          <button
+                            onClick={() => {
+                              setPlaylistMenuOpen(false);
+                              setDeleteError("");
+                              setShowDeleteModal(true);
+                            }}
+                            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left text-red-400 cursor-pointer"
+                          >
+                            <FiTrash2 size={18} /> Excluir playlist
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -566,7 +574,7 @@ export default function PlaylistDetails() {
         </PlaylistConfirmationModal>
       )}
 
-      {showRoomPlaylist && (
+      {canAddDirectlyToQueue && showRoomPlaylist && (
         <RoomPlaylists
           key={id}
           initialPlaylist={playlist}

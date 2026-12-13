@@ -205,7 +205,7 @@ export default function Home() {
   ]);
 
   useEffect(() => {
-    if (!isPartyTune) return;
+    if (!resolved || !isPartyTune) return;
     let active = true;
     let controller = null;
 
@@ -226,7 +226,7 @@ export default function Home() {
       controller?.abort();
       window.removeEventListener("party-updated", loadActiveParty);
     };
-  }, [isPartyTune]);
+  }, [resolved, isPartyTune]);
 
   useEffect(() => {
     if (!resolved || !isMultiTune) return undefined;
