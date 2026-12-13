@@ -9,7 +9,6 @@ import {
   FiX,
   FiPlay,
   FiHeadphones,
-  FiHeart,
   FiImage,
   FiLock,
   FiUsers,
@@ -437,72 +436,6 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              to="/grupo"
-              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-            >
-              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                <FiUsers size={22} />
-              </div>
-              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Meu Grupo (3–10)
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Crie um grupo com código de convite (24h) ou entre no grupo dos
-                seus amigos.
-              </p>
-            </Link>
-
-            <Link
-              to="/sala"
-              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-            >
-              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                <FiHeadphones size={22} />
-              </div>
-              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Sala Musical & Votação
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Ouçam em sincronia e decidam as próximas músicas da fila por
-                votação coletiva.
-              </p>
-            </Link>
-
-            <Link
-              to="/match"
-              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-            >
-              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                <FiHeart size={22} />
-              </div>
-              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Match do Grupo
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Compare os históricos recentes do grupo e descubra artistas e
-                faixas da maioria.
-              </p>
-            </Link>
-
-            <Link
-              to="/memorias"
-              className="group rounded-2xl border border-gray-800 bg-gray-950/70 p-5 transition hover:border-fuchsia-500/40 hover:bg-gray-900"
-            >
-              <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-400">
-                <FiImage size={22} />
-              </div>
-              <h3 className="font-semibold text-white group-hover:text-fuchsia-300 transition-colors">
-                Álbuns de Memórias
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
-                Reúna múltiplos álbuns de fotos do grupo e converse sobre cada
-                lembrança.
-              </p>
-            </Link>
           </div>
         </section>
       )}

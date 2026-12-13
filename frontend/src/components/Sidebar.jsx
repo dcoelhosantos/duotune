@@ -57,19 +57,6 @@ export default function Sidebar() {
             {brand.sectionTitle}
           </p>
 
-          {features.groupManagement && (
-            <NavLink
-              to="/grupo"
-              title={brand.groupLabel}
-              className={({ isActive }) =>
-                `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
-              }
-            >
-              <FiUsers size={24} className="shrink-0" />
-              <span className="sr-only md:not-sr-only">{brand.groupLabel}</span>
-            </NavLink>
-          )}
-
           <NavLink
             to="/sala"
             title={
