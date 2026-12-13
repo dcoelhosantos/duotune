@@ -20,6 +20,14 @@ export default function Sidebar() {
     !joined &&
     info &&
     snapshot?.onlineUserIds.some((id) => id !== info.currentUserId);
+  const groupWaitingCount =
+    isMultiTune && !joined && info
+      ? (snapshot?.onlineUserIds || []).filter(
+          (id) => id !== info.currentUserId,
+        ).length
+      : 0;
+  const groupWaiting = groupWaitingCount > 0;
+  const hasWaiting = partnerWaiting || groupWaiting;
 
   return (
     <aside className="w-16 shrink-0 bg-gray-950 border-r border-gray-900 flex flex-col h-full p-3 md:w-64 md:p-6">
@@ -67,7 +75,11 @@ export default function Sidebar() {
             title={
               partnerWaiting
                 ? "Seu Duo está esperando na sala"
-                : brand.roomLabel
+                : groupWaiting
+                  ? groupWaitingCount === 1
+                    ? "1 amigo está esperando na sala"
+                    : `${groupWaitingCount} amigos estão esperando na sala`
+                  : brand.roomLabel
             }
             className={({ isActive }) =>
               `flex items-center gap-4 rounded-xl px-3 py-3 -mx-3 font-medium transition-colors ${isActive ? "bg-fuchsia-500/10 text-fuchsia-300" : "text-gray-300 hover:bg-gray-900 hover:text-white"}`
@@ -75,7 +87,7 @@ export default function Sidebar() {
           >
             <span className="relative shrink-0">
               <FiHeadphones size={24} />
-              {partnerWaiting && (
+              {hasWaiting && (
                 <span
                   aria-hidden="true"
                   className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 motion-safe:animate-pulse"
@@ -87,6 +99,13 @@ export default function Sidebar() {
               {partnerWaiting && (
                 <span className="mt-1 block text-xs text-emerald-300">
                   Seu Duo está esperando
+                </span>
+              )}
+              {groupWaiting && (
+                <span className="mt-1 block text-xs text-emerald-300">
+                  {groupWaitingCount === 1
+                    ? "1 amigo na sala"
+                    : `${groupWaitingCount} amigos na sala`}
                 </span>
               )}
               {isPartyTune && joined && (

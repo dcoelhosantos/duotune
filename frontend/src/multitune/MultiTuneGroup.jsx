@@ -116,6 +116,14 @@ export default function MultiTuneGroup() {
   const [notice, setNotice] = useState("");
   const [copiedType, setCopiedType] = useState(null);
   const copyTimerRef = useRef(null);
+  const groupSummaryRef = useRef({ ready: null, participantsCount: null });
+
+  useEffect(() => {
+    groupSummaryRef.current = {
+      ready: group?.ready ?? null,
+      participantsCount: group?.participantsCount ?? null,
+    };
+  }, [group?.ready, group?.participantsCount]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -140,6 +148,49 @@ export default function MultiTuneGroup() {
 
     return () => controller.abort();
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (!group?.id) return undefined;
+    let active = true;
+    let controller = null;
+
+    async function pollGroup() {
+      if (document.visibilityState === "hidden") return;
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const latest = await getCurrentMultiTuneGroup(controller.signal);
+        if (!active || controller.signal.aborted) return;
+        const previous = groupSummaryRef.current;
+        const changed =
+          previous.ready !== (latest?.ready ?? null) ||
+          previous.participantsCount !== (latest?.participantsCount ?? null);
+        setGroup(latest);
+        if (changed) {
+          window.dispatchEvent(new Event("multitune-group-updated"));
+        }
+      } catch {
+        // Ignora falha transitória no polling silencioso.
+      }
+    }
+
+    const timer = setInterval(() => {
+      void pollGroup();
+    }, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void pollGroup();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      controller?.abort();
+    };
+  }, [group?.id]);
 
   useEffect(() => {
     return () => {
