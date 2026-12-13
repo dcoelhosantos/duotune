@@ -4,7 +4,7 @@ import { useSpotify } from "../spotify/SpotifyContext";
 import { roomApi } from "./api";
 
 export function useRoomPlayback(room) {
-  const { isPartyTune } = useFrameworkInstance();
+  const { isPartyTune, isMultiTune } = useFrameworkInstance();
   const { info, snapshot, status, joined, updateSnapshot, clientId } = room;
   const {
     deviceId,
@@ -26,9 +26,14 @@ export function useRoomPlayback(room) {
   const ready = !!snapshot?.readyUsers?.some(
     (user) => user.userId === info?.currentUserId && user.clientId === clientId,
   );
+  const readyCount = snapshot?.readyUsers?.length || 0;
   const bothReady =
     status === "connected" &&
-    (isPartyTune ? ready : snapshot?.readyUsers?.length === 2);
+    (isPartyTune
+      ? ready
+      : isMultiTune
+        ? readyCount >= 2
+        : readyCount === 2);
   const track = snapshot?.queue?.[0]?.track;
   const present = !!snapshot?.onlineUserIds?.includes(info?.currentUserId);
 
@@ -321,6 +326,7 @@ export function useRoomPlayback(room) {
     track,
     position,
     bothReady,
+    readyCount,
     audioReady: ready && enabled && !!deviceId && !audioBlocked,
     enableAudio,
     playbackError,
