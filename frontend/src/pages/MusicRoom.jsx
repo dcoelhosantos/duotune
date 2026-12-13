@@ -102,7 +102,7 @@ function MusicRoomHeading() {
 }
 
 export default function MusicRoom() {
-  const { isPartyTune, isMultiTune } = useFrameworkInstance();
+  const { isPartyTune, isMultiTune, resolved } = useFrameworkInstance();
   const { connected: spotifyConnected, loading: spotifyLoading } = useSpotify();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const {
@@ -176,7 +176,7 @@ export default function MusicRoom() {
   const playbackRevision = snapshot?.playback?.revision;
 
   useEffect(() => {
-    if (!isPartyTune) return;
+    if (!resolved || !isPartyTune) return;
     let mounted = true;
     const controller = new AbortController();
     getActiveParty(controller.signal)
@@ -198,7 +198,7 @@ export default function MusicRoom() {
       mounted = false;
       controller.abort();
     };
-  }, [isPartyTune, playbackRevision]);
+  }, [resolved, isPartyTune, playbackRevision]);
 
   async function handleStartParty() {
     if (partyBusy) return;

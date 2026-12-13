@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { FiX, FiCheck, FiPlus } from "react-icons/fi";
 import { playlistApi } from "../playlists/api";
 import CreatePlaylistModal from "./CreatePlaylistModal";
@@ -12,7 +12,7 @@ export default function AddToPlaylistModal({ track, onClose }) {
 
   const isMounted = useRef(true);
 
-  const fetchPlaylistsData = () => {
+  const fetchPlaylistsData = useCallback(() => {
     Promise.all([playlistApi(), playlistApi(`/containing-track/${track.id}`)])
       .then(([playlistsData, containingData]) => {
         if (isMounted.current) {
@@ -27,7 +27,7 @@ export default function AddToPlaylistModal({ track, onClose }) {
       .finally(() => {
         if (isMounted.current) setLoading(false);
       });
-  };
+  }, [track.id]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -35,7 +35,7 @@ export default function AddToPlaylistModal({ track, onClose }) {
     return () => {
       isMounted.current = false;
     };
-  }, [track.id]);
+  }, [fetchPlaylistsData]);
 
   const handleAddToPlaylist = async (playlistId) => {
     setFeedback({ type: "loading", msg: "Adicionando..." });

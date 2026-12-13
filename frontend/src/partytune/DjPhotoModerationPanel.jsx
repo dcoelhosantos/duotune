@@ -96,12 +96,12 @@ export default function DjPhotoModerationPanel({ activeParty }) {
 
   useEffect(() => {
     if (!partyId) {
-      setPhotos([]);
-      setLoading(false);
       return undefined;
     }
 
-    void loadPhotos();
+    const initialTimer = setTimeout(() => {
+      void loadPhotos();
+    }, 0);
     const timer = setInterval(() => void loadPhotos(), 4000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") void loadPhotos();
@@ -109,6 +109,7 @@ export default function DjPhotoModerationPanel({ activeParty }) {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      clearTimeout(initialTimer);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       pollAbortRef.current?.abort();
