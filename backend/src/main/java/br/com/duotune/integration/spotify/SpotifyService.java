@@ -24,7 +24,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import br.com.duotune.dto.TrackResponseDTO;
-import br.com.duotune.port.music.TrackCatalog;
+import java.util.function.Function;
 
 @Service
 public class SpotifyService {
@@ -91,7 +91,7 @@ public class SpotifyService {
 
     public List<TrackResponseDTO> searchTracks(String query) {
         try {
-            return fetchTracksWithRetry(query);
+            return executeWithRetry(token -> fetchTracks(query, token));
         } catch (HttpClientErrorException.TooManyRequests error) {
             throw new ApplicationException(ErrorType.RATE_LIMITED,
                     "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
@@ -101,15 +101,40 @@ public class SpotifyService {
         }
     }
 
-    private List<TrackResponseDTO> fetchTracksWithRetry(String query) {
+    @SuppressWarnings("rawtypes")
+    Map<?, ?> getWithAppToken(String path) {
+        try {
+            return executeWithRetry(token -> {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+                ResponseEntity<Map> response = restTemplate.exchange(
+                        "https://api.spotify.com/v1/" + path, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+                Map<?, ?> body = response == null ? null : response.getBody();
+                if (body == null) {
+                    throw invalidSpotifyResponse();
+                }
+                return body;
+            });
+        } catch (HttpClientErrorException.NotFound error) {
+            throw new ApplicationException(ErrorType.NOT_FOUND, "Música não encontrada no Spotify.");
+        } catch (HttpClientErrorException.TooManyRequests error) {
+            throw new ApplicationException(ErrorType.RATE_LIMITED,
+                    "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
+        } catch (RestClientException error) {
+            throw new ApplicationException(ErrorType.INTEGRATION_FAILURE,
+                    "Não foi possível consultar o Spotify. Tente novamente em instantes.");
+        }
+    }
+
+    private <T> T executeWithRetry(Function<String, T> request) {
         String token = getAccessToken();
         try {
-            return fetchTracks(query, token);
+            return request.apply(token);
         } catch (HttpClientErrorException.Unauthorized rejected) {
             invalidateCachedAccessToken(token);
             String renewedToken = getAccessToken();
             try {
-                return fetchTracks(query, renewedToken);
+                return request.apply(renewedToken);
             } catch (HttpClientErrorException.Unauthorized rejectedAgain) {
                 invalidateCachedAccessToken(renewedToken);
                 throw rejectedAgain;
@@ -211,88 +236,6 @@ public class SpotifyService {
             logger.warn("Não foi possível guardar as durações da busca do Spotify.", error);
         }
         return tracks;
-    }
-
-    public TrackCatalog.Track fetchTrack(String id) {
-        if (id == null || !id.matches("[A-Za-z0-9]{22}")) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Música inválida.");
-        }
-        try {
-            return fetchTrackWithRetry(id);
-        } catch (HttpClientErrorException.NotFound error) {
-            throw new ApplicationException(ErrorType.NOT_FOUND, "Música não encontrada no Spotify.");
-        } catch (HttpClientErrorException.TooManyRequests error) {
-            throw new ApplicationException(ErrorType.RATE_LIMITED,
-                    "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
-        } catch (RestClientException error) {
-            throw new ApplicationException(ErrorType.INTEGRATION_FAILURE,
-                    "Não foi possível consultar o Spotify. Tente novamente em instantes.");
-        }
-    }
-
-    private TrackCatalog.Track fetchTrackWithRetry(String id) {
-        String token = getAccessToken();
-        try {
-            return fetchTrackById(id, token);
-        } catch (HttpClientErrorException.Unauthorized rejected) {
-            invalidateCachedAccessToken(token);
-            String renewedToken = getAccessToken();
-            try {
-                return fetchTrackById(id, renewedToken);
-            } catch (HttpClientErrorException.Unauthorized rejectedAgain) {
-                invalidateCachedAccessToken(renewedToken);
-                throw rejectedAgain;
-            }
-        }
-    }
-
-    @SuppressWarnings("rawtypes")
-    private TrackCatalog.Track fetchTrackById(String id, String token) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        ResponseEntity<Map> response = restTemplate.exchange(
-                "https://api.spotify.com/v1/tracks/" + id, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
-        Map<?, ?> data = response == null ? null : response.getBody();
-        if (data == null) {
-            throw invalidSpotifyResponse();
-        }
-        if (Boolean.FALSE.equals(data.get("is_playable"))
-                || !(data.get("duration_ms") instanceof Number duration)
-                || duration.longValue() <= 0) {
-            throw new ApplicationException(ErrorType.CONFLICT, "Esta música não está disponível para reprodução.");
-        }
-
-        String title = requiredString(data, "name");
-        String artist = "";
-        Object artistsValue = data.get("artists");
-        if (artistsValue instanceof List<?> artists) {
-            artist = artists.stream()
-                    .map(SpotifyService::asMap)
-                    .map(item -> item.get("name"))
-                    .filter(name -> name instanceof String text && !text.isBlank())
-                    .map(Object::toString)
-                    .collect(java.util.stream.Collectors.joining(", "));
-        }
-
-        String imageUrl = null;
-        Object albumValue = data.get("album");
-        if (albumValue != null) {
-            Map<?, ?> album = asMap(albumValue);
-            Object imagesValue = album.get("images");
-            if (imagesValue instanceof List<?> images && !images.isEmpty()) {
-                Object imageUrlValue = asMap(images.get(0)).get("url");
-                if (imageUrlValue instanceof String urlValue && !urlValue.isBlank()) {
-                    imageUrl = urlValue;
-                }
-            }
-        }
-
-        try {
-            metadata.save(new TrackMetadata(id, duration.longValue()));
-        } catch (org.springframework.dao.DataAccessException error) {
-            logger.warn("Não foi possível guardar a duração da faixa consultada no Spotify.", error);
-        }
-        return new TrackCatalog.Track(id, title, artist, imageUrl, duration.longValue());
     }
 
     private static Map<?, ?> asMap(Object value) {

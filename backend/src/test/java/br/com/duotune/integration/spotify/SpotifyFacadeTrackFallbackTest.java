@@ -43,35 +43,21 @@ class SpotifyFacadeTrackFallbackTest {
         SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
         assertEquals(expected, facade.track("dj@mail.com", TRACK_ID));
         verify(catalog).track("dj@mail.com", TRACK_ID);
-        verify(search, never()).fetchTrack(TRACK_ID);
+        verify(search, never()).getWithAppToken("tracks/" + TRACK_ID);
     }
 
     @Test
     void facadeFallsBackToClientCredentialsWhenUserHasNoSpotifyConnected() {
         SpotifyOAuthService oauth = mock(SpotifyOAuthService.class);
-        SpotifyService search = mock(SpotifyService.class);
-        SpotifyRoomCatalog catalog = mock(SpotifyRoomCatalog.class);
         SpotifyHistoryService history = mock(SpotifyHistoryService.class);
+        TrackMetadataRepository metadata = mock(TrackMetadataRepository.class);
+        RestTemplate restTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
 
         User disconnected = new User();
         disconnected.setEmail("member@mail.com");
         disconnected.setSpotifyRefreshToken(null);
-        TrackCatalog.Track expected = new TrackCatalog.Track(TRACK_ID, "Bohemian Rhapsody", "Queen", "https://img/1", 354000L);
-
         when(oauth.user("member@mail.com")).thenReturn(disconnected);
-        when(search.fetchTrack(TRACK_ID)).thenReturn(expected);
-
-        SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
-        assertEquals(expected, facade.track("member@mail.com", TRACK_ID));
-        verify(search).fetchTrack(TRACK_ID);
-        verify(catalog, never()).track("member@mail.com", TRACK_ID);
-    }
-
-    @Test
-    void spotifyServiceFetchTrackResolvesMetadataWithClientCredentials() {
-        TrackMetadataRepository metadata = mock(TrackMetadataRepository.class);
-        RestTemplate restTemplate = new RestTemplate();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
 
         server.expect(requestTo("https://accounts.spotify.com/api/token"))
                 .andExpect(method(HttpMethod.POST))
@@ -93,8 +79,11 @@ class SpotifyFacadeTrackFallbackTest {
                         """,
                         MediaType.APPLICATION_JSON));
 
-        SpotifyService service = new SpotifyService(metadata, "cid", "csecret", restTemplate);
-        TrackCatalog.Track track = service.fetchTrack(TRACK_ID);
+        SpotifyService search = new SpotifyService(metadata, "cid", "csecret", restTemplate);
+        SpotifyRoomCatalog catalog = new SpotifyRoomCatalog(oauth, new RestTemplate());
+        SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
+
+        TrackCatalog.Track track = facade.track("member@mail.com", TRACK_ID);
 
         assertEquals(TRACK_ID, track.id());
         assertEquals("Bohemian Rhapsody", track.title());
@@ -105,10 +94,16 @@ class SpotifyFacadeTrackFallbackTest {
     }
 
     @Test
-    void spotifyServiceFetchTrackRejectsUnplayableTrackAndNotFound() {
+    void facadeFallbackRejectsInvalidIdUnplayableTrackAndNotFound() {
+        SpotifyOAuthService oauth = mock(SpotifyOAuthService.class);
+        SpotifyHistoryService history = mock(SpotifyHistoryService.class);
         TrackMetadataRepository metadata = mock(TrackMetadataRepository.class);
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+
+        User disconnected = new User();
+        disconnected.setEmail("member@mail.com");
+        when(oauth.user("member@mail.com")).thenReturn(disconnected);
 
         server.expect(requestTo("https://accounts.spotify.com/api/token"))
                 .andExpect(method(HttpMethod.POST))
@@ -124,14 +119,20 @@ class SpotifyFacadeTrackFallbackTest {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(MockRestResponseCreators.withResourceNotFound());
 
-        SpotifyService service = new SpotifyService(metadata, "cid", "csecret", restTemplate);
+        SpotifyService search = new SpotifyService(metadata, "cid", "csecret", restTemplate);
+        SpotifyRoomCatalog catalog = new SpotifyRoomCatalog(oauth, new RestTemplate());
+        SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
+
+        ApplicationException invalid = assertThrows(ApplicationException.class,
+                () -> facade.track("member@mail.com", "../me"));
+        assertEquals(ErrorType.INVALID_INPUT, invalid.getType());
 
         ApplicationException unplayable = assertThrows(ApplicationException.class,
-                () -> service.fetchTrack(TRACK_ID));
+                () -> facade.track("member@mail.com", TRACK_ID));
         assertEquals(ErrorType.CONFLICT, unplayable.getType());
 
         ApplicationException notFound = assertThrows(ApplicationException.class,
-                () -> service.fetchTrack("1111111111111111111111"));
+                () -> facade.track("member@mail.com", "1111111111111111111111"));
         assertEquals(ErrorType.NOT_FOUND, notFound.getType());
 
         server.verify();

@@ -61,7 +61,7 @@ public class SpotifyFacade implements TrackSearch, TrackCatalog, ListeningHistor
         if (oauth.user(email).getSpotifyRefreshToken() != null) {
             return catalog.track(email, id);
         }
-        return search.fetchTrack(id);
+        return catalog.track(id, () -> search.getWithAppToken("tracks/" + id));
     }
 
     @Override
