@@ -29,10 +29,12 @@ import java.util.function.Function;
 @Service
 public class SpotifyService {
     private static final long TOKEN_REFRESH_SKEW_SECONDS = 60;
+    private static final String DEFAULT_MARKET = "BR";
     private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(SpotifyService.class);
     private final TrackMetadataRepository metadata;
     private final String clientId;
     private final String clientSecret;
+    private final String market;
     private final RestTemplate restTemplate;
     private String cachedAccessToken;
     private Instant tokenExpiresAt = Instant.EPOCH;
@@ -40,14 +42,23 @@ public class SpotifyService {
     @Autowired
     public SpotifyService(TrackMetadataRepository metadata,
             @Value("${spotify.client.id}") String clientId,
-            @Value("${spotify.client.secret}") String clientSecret) {
-        this(metadata, clientId, clientSecret, createHttpClient());
+            @Value("${spotify.client.secret}") String clientSecret,
+            @Value("${spotify.market:BR}") String market) {
+        this(metadata, clientId, clientSecret, market, createHttpClient());
     }
 
     SpotifyService(TrackMetadataRepository metadata, String clientId, String clientSecret, RestTemplate restTemplate) {
+        this(metadata, clientId, clientSecret, DEFAULT_MARKET, restTemplate);
+    }
+
+    SpotifyService(TrackMetadataRepository metadata, String clientId, String clientSecret,
+            String market, RestTemplate restTemplate) {
         this.metadata = metadata;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+        this.market = market == null || market.isBlank()
+                ? DEFAULT_MARKET
+                : market.trim().toUpperCase(java.util.Locale.ROOT);
         this.restTemplate = restTemplate;
     }
 
@@ -103,12 +114,16 @@ public class SpotifyService {
 
     @SuppressWarnings("rawtypes")
     Map<?, ?> getWithAppToken(String path) {
+        java.net.URI url = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString("https://api.spotify.com/v1/" + path)
+                .queryParam("market", market)
+                .encode().build().toUri();
         try {
             return executeWithRetry(token -> {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setBearerAuth(token);
                 ResponseEntity<Map> response = restTemplate.exchange(
-                        "https://api.spotify.com/v1/" + path, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+                        url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
                 Map<?, ?> body = response == null ? null : response.getBody();
                 if (body == null) {
                     throw invalidSpotifyResponse();

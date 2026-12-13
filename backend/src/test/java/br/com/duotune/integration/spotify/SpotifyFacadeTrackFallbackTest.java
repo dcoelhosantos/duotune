@@ -64,7 +64,7 @@ class SpotifyFacadeTrackFallbackTest {
                 .andRespond(MockRestResponseCreators.withSuccess(
                         "{\"access_token\":\"app-token\",\"expires_in\":3600}",
                         MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://api.spotify.com/v1/tracks/" + TRACK_ID))
+        server.expect(requestTo("https://api.spotify.com/v1/tracks/" + TRACK_ID + "?market=BR"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("Authorization", "Bearer app-token"))
                 .andRespond(MockRestResponseCreators.withSuccess(
@@ -72,6 +72,7 @@ class SpotifyFacadeTrackFallbackTest {
                         {
                           "id": "4u7EnebtmKWzUH433cf5Qv",
                           "name": "Bohemian Rhapsody",
+                          "is_playable": true,
                           "duration_ms": 354320,
                           "artists": [{"name": "Queen"}],
                           "album": {"images": [{"url": "https://img.example/queen.jpg"}]}
@@ -110,16 +111,16 @@ class SpotifyFacadeTrackFallbackTest {
                 .andRespond(MockRestResponseCreators.withSuccess(
                         "{\"access_token\":\"app-token\",\"expires_in\":3600}",
                         MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://api.spotify.com/v1/tracks/" + TRACK_ID))
+        server.expect(requestTo("https://api.spotify.com/v1/tracks/" + TRACK_ID + "?market=US"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(MockRestResponseCreators.withSuccess(
                         "{\"id\":\"4u7EnebtmKWzUH433cf5Qv\",\"name\":\"Blocked\",\"is_playable\":false,\"duration_ms\":200000}",
                         MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://api.spotify.com/v1/tracks/1111111111111111111111"))
+        server.expect(requestTo("https://api.spotify.com/v1/tracks/1111111111111111111111?market=US"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(MockRestResponseCreators.withResourceNotFound());
 
-        SpotifyService search = new SpotifyService(metadata, "cid", "csecret", restTemplate);
+        SpotifyService search = new SpotifyService(metadata, "cid", "csecret", "us", restTemplate);
         SpotifyRoomCatalog catalog = new SpotifyRoomCatalog(oauth, new RestTemplate());
         SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
 
