@@ -5,6 +5,7 @@ import br.com.duotune.service.MemoryPhotoService;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/memories")
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class MemoryPhotoController {
     private final MemoryPhotoService memories;
 

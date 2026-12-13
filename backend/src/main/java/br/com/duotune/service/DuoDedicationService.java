@@ -11,6 +11,7 @@ import br.com.duotune.repository.DuoDedicationRepository;
 import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.UserRepository;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class DuoDedicationService {
 
     private final DuoDedicationRepository dedicationRepository;

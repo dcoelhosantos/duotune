@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +21,7 @@ import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.ErrorType;
 
 @Service
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class MemoryPhotoService {
     private static final Pattern SPOTIFY_TRACK_ID = Pattern.compile("^[a-zA-Z0-9]{22}$");
 

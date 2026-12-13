@@ -305,6 +305,10 @@ public class PlaylistService {
 
     @Transactional
     public PlaylistDetailsResponse createFusionPlaylist(FusionCreateRequest request, String email) {
+        if (!isDuoTune()) {
+            throw new BusinessException("UNAUTHORIZED_ACTION",
+                    "A Playlist Fusion está disponível apenas no DuoTune.");
+        }
         User user = getAuthenticatedUser(email);
 
         // 1. Cria a Playlist marcando como Fusion

@@ -20,7 +20,9 @@ import br.com.duotune.service.TokenService;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,9 +59,11 @@ class MultiTuneRoomAccessTest {
     private User otherGroupUser;
     private MultiTuneGroup activeGroup;
     private MultiTuneGroup otherGroup;
+    private Map<String, String> userTokens;
 
     @BeforeEach
     void setUp() {
+        userTokens = new HashMap<>();
         users = mock(UserRepository.class);
         groups = mock(MultiTuneGroupRepository.class);
         tokens = mock(TokenService.class);
@@ -89,7 +93,9 @@ class MultiTuneRoomAccessTest {
 
         for (User u : List.of(ana, bia, caio, davi, outsider, formingUser, otherGroupUser)) {
             when(users.findByEmail(u.getEmail())).thenReturn(Optional.of(u));
-            when(tokens.validateToken(tokenFor(u.getEmail()))).thenReturn(u.getEmail());
+            String token = createToken(u.getEmail());
+            userTokens.put(u.getEmail(), token);
+            when(tokens.validateToken(token)).thenReturn(u.getEmail());
         }
 
         for (User member : List.of(ana, bia, caio, davi)) {
@@ -219,7 +225,11 @@ class MultiTuneRoomAccessTest {
                 mock(MessageChannel.class));
     }
 
-    private static String tokenFor(String email) {
+    private String tokenFor(String email) {
+        return userTokens.computeIfAbsent(email, MultiTuneRoomAccessTest::createToken);
+    }
+
+    private static String createToken(String email) {
         return JWT.create()
                 .withSubject(email)
                 .withExpiresAt(Instant.now().plusSeconds(3600))

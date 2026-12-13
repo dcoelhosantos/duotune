@@ -11,6 +11,7 @@ import br.com.duotune.model.Duo;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.UserRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -19,6 +20,7 @@ import br.com.duotune.exception.ErrorType;
 import java.util.*;
 
 @Service
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class MusicalMatchService {
     private final UserRepository users;
     private final DuoRepository duos;
