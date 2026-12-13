@@ -24,14 +24,17 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import br.com.duotune.dto.TrackResponseDTO;
+import java.util.function.Function;
 
 @Service
 public class SpotifyService {
     private static final long TOKEN_REFRESH_SKEW_SECONDS = 60;
+    private static final String DEFAULT_MARKET = "BR";
     private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(SpotifyService.class);
     private final TrackMetadataRepository metadata;
     private final String clientId;
     private final String clientSecret;
+    private final String market;
     private final RestTemplate restTemplate;
     private String cachedAccessToken;
     private Instant tokenExpiresAt = Instant.EPOCH;
@@ -39,14 +42,23 @@ public class SpotifyService {
     @Autowired
     public SpotifyService(TrackMetadataRepository metadata,
             @Value("${spotify.client.id}") String clientId,
-            @Value("${spotify.client.secret}") String clientSecret) {
-        this(metadata, clientId, clientSecret, createHttpClient());
+            @Value("${spotify.client.secret}") String clientSecret,
+            @Value("${spotify.market:BR}") String market) {
+        this(metadata, clientId, clientSecret, market, createHttpClient());
     }
 
     SpotifyService(TrackMetadataRepository metadata, String clientId, String clientSecret, RestTemplate restTemplate) {
+        this(metadata, clientId, clientSecret, DEFAULT_MARKET, restTemplate);
+    }
+
+    SpotifyService(TrackMetadataRepository metadata, String clientId, String clientSecret,
+            String market, RestTemplate restTemplate) {
         this.metadata = metadata;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+        this.market = market == null || market.isBlank()
+                ? DEFAULT_MARKET
+                : market.trim().toUpperCase(java.util.Locale.ROOT);
         this.restTemplate = restTemplate;
     }
 
@@ -90,7 +102,7 @@ public class SpotifyService {
 
     public List<TrackResponseDTO> searchTracks(String query) {
         try {
-            return fetchTracksWithRetry(query);
+            return executeWithRetry(token -> fetchTracks(query, token));
         } catch (HttpClientErrorException.TooManyRequests error) {
             throw new ApplicationException(ErrorType.RATE_LIMITED,
                     "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
@@ -100,15 +112,44 @@ public class SpotifyService {
         }
     }
 
-    private List<TrackResponseDTO> fetchTracksWithRetry(String query) {
+    @SuppressWarnings("rawtypes")
+    Map<?, ?> getWithAppToken(String path) {
+        java.net.URI url = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString("https://api.spotify.com/v1/" + path)
+                .queryParam("market", market)
+                .encode().build().toUri();
+        try {
+            return executeWithRetry(token -> {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+                ResponseEntity<Map> response = restTemplate.exchange(
+                        url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+                Map<?, ?> body = response == null ? null : response.getBody();
+                if (body == null) {
+                    throw invalidSpotifyResponse();
+                }
+                return body;
+            });
+        } catch (HttpClientErrorException.NotFound error) {
+            throw new ApplicationException(ErrorType.NOT_FOUND, "Música não encontrada no Spotify.");
+        } catch (HttpClientErrorException.TooManyRequests error) {
+            throw new ApplicationException(ErrorType.RATE_LIMITED,
+                    "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
+        } catch (RestClientException error) {
+            throw new ApplicationException(ErrorType.INTEGRATION_FAILURE,
+                    "Não foi possível consultar o Spotify. Tente novamente em instantes.");
+        }
+    }
+
+    private <T> T executeWithRetry(Function<String, T> request) {
         String token = getAccessToken();
         try {
-            return fetchTracks(query, token);
+            return request.apply(token);
         } catch (HttpClientErrorException.Unauthorized rejected) {
             invalidateCachedAccessToken(token);
             String renewedToken = getAccessToken();
             try {
-                return fetchTracks(query, renewedToken);
+                return request.apply(renewedToken);
             } catch (HttpClientErrorException.Unauthorized rejectedAgain) {
                 invalidateCachedAccessToken(renewedToken);
                 throw rejectedAgain;

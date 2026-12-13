@@ -13,6 +13,7 @@ import br.com.duotune.model.enums.InvitationStatus;
 import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.InvitationRepository;
 import br.com.duotune.repository.UserRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class DuoService {
 
     private final DuoRepository duoRepository;

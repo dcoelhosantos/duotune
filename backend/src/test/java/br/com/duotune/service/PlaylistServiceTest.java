@@ -1,5 +1,6 @@
 package br.com.duotune.service;
 
+import br.com.duotune.dto.FusionCreateRequest;
 import br.com.duotune.dto.PlaylistDetailsResponse;
 import br.com.duotune.dto.PlaylistRequest;
 import br.com.duotune.dto.PlaylistResponse;
@@ -377,5 +378,23 @@ class PlaylistServiceTest {
         assertEquals(1, bobGroupView.size());
         assertEquals("Alice Pública", bobGroupView.get(0).name());
         assertEquals(Boolean.TRUE, bobGroupView.get(0).isPublic());
+    }
+
+    @Test
+    void fusionPlaylistEndpointIsRestrictedToDuoTune() {
+        FusionCreateRequest request = new FusionCreateRequest(
+                "Nossa Fusão",
+                1,
+                List.of(new TrackAddRequest("sp-1", "Faixa 1", "Artista 1", null)),
+                List.of(new TrackAddRequest("sp-2", "Faixa 2", "Artista 2", null)));
+
+        assertEquals("UNAUTHORIZED_ACTION", assertThrows(BusinessException.class,
+                () -> serviceFor("multitune").createFusionPlaylist(request, alice.getEmail())).getCode());
+        assertEquals("UNAUTHORIZED_ACTION", assertThrows(BusinessException.class,
+                () -> serviceFor("partytune").createFusionPlaylist(request, alice.getEmail())).getCode());
+
+        PlaylistDetailsResponse createdInDuoTune = serviceFor("duotune").createFusionPlaylist(request, alice.getEmail());
+        assertEquals("Nossa Fusão", createdInDuoTune.name());
+        assertEquals(Boolean.TRUE, createdInDuoTune.isFusion());
     }
 }

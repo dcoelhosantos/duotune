@@ -6,6 +6,7 @@ import br.com.duotune.dto.InvitationRequest;
 import br.com.duotune.dto.InvitationResponse;
 import br.com.duotune.service.DuoService;
 import jakarta.validation.Valid;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +16,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/duos")
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class DuoController {
 
     private final DuoService duoService;

@@ -5,6 +5,7 @@ import br.com.duotune.dto.DedicationResponse;
 import br.com.duotune.service.DuoDedicationService;
 import jakarta.validation.Valid;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/duos/dedications")
+@ConditionalOnProperty(name = "framework.instance", havingValue = "duotune", matchIfMissing = true)
 public class DuoDedicationController {
 
     private final DuoDedicationService service;

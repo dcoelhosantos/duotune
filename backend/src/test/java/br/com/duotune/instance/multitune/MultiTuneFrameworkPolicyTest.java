@@ -1,5 +1,9 @@
 package br.com.duotune.instance.multitune;
 
+import br.com.duotune.controller.DuoController;
+import br.com.duotune.controller.DuoDedicationController;
+import br.com.duotune.controller.MemoryPhotoController;
+import br.com.duotune.controller.MusicalMatchController;
 import br.com.duotune.framework.model.ExperienceRecordType;
 import br.com.duotune.framework.model.GroupParticipant;
 import br.com.duotune.framework.model.ParticipantGroup;
@@ -21,6 +25,10 @@ import br.com.duotune.repository.DuoRepository;
 import br.com.duotune.repository.MultiTuneGroupRepository;
 import br.com.duotune.repository.PartyRoomPlayedTrackRepository;
 import br.com.duotune.repository.PartyRoomRepository;
+import br.com.duotune.service.DuoDedicationService;
+import br.com.duotune.service.DuoService;
+import br.com.duotune.service.MemoryPhotoService;
+import br.com.duotune.service.MusicalMatchService;
 import br.com.duotune.service.PartyGuestSessionService;
 import java.time.Instant;
 import java.util.List;
@@ -137,6 +145,41 @@ class MultiTuneFrameworkPolicyTest {
         assertTrue(policy.supports(ExperienceRecordType.PHOTO_CONVERSATION));
         assertFalse(policy.supports(ExperienceRecordType.TRACK_DEDICATION));
         assertFalse(policy.supports(ExperienceRecordType.FINAL_QUEUE_PLAYLIST));
+    }
+
+    @Test
+    void duoExclusiveControllersAreRegisteredOnlyInDuoTuneInstance() {
+        ApplicationContextRunner controllersRunner = new ApplicationContextRunner()
+                .withUserConfiguration(
+                        DuoController.class,
+                        MusicalMatchController.class,
+                        MemoryPhotoController.class,
+                        DuoDedicationController.class)
+                .withBean(DuoService.class, () -> mock(DuoService.class))
+                .withBean(MusicalMatchService.class, () -> mock(MusicalMatchService.class))
+                .withBean(MemoryPhotoService.class, () -> mock(MemoryPhotoService.class))
+                .withBean(DuoDedicationService.class, () -> mock(DuoDedicationService.class));
+
+        controllersRunner.run(context -> {
+            assertTrue(context.containsBeanDefinition("duoController"));
+            assertTrue(context.containsBeanDefinition("musicalMatchController"));
+            assertTrue(context.containsBeanDefinition("memoryPhotoController"));
+            assertTrue(context.containsBeanDefinition("duoDedicationController"));
+        });
+
+        controllersRunner.withPropertyValues("framework.instance=multitune").run(context -> {
+            assertFalse(context.containsBeanDefinition("duoController"));
+            assertFalse(context.containsBeanDefinition("musicalMatchController"));
+            assertFalse(context.containsBeanDefinition("memoryPhotoController"));
+            assertFalse(context.containsBeanDefinition("duoDedicationController"));
+        });
+
+        controllersRunner.withPropertyValues("framework.instance=partytune").run(context -> {
+            assertFalse(context.containsBeanDefinition("duoController"));
+            assertFalse(context.containsBeanDefinition("musicalMatchController"));
+            assertFalse(context.containsBeanDefinition("memoryPhotoController"));
+            assertFalse(context.containsBeanDefinition("duoDedicationController"));
+        });
     }
 
     private static User user(Long id, String name) {

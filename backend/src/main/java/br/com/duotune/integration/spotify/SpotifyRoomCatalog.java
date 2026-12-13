@@ -5,6 +5,7 @@ import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.ErrorType;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -63,13 +64,18 @@ public class SpotifyRoomCatalog {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     public TrackCatalog.Track track(String email, String id) {
+        return track(id, () -> get(email, "tracks/" + id));
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    TrackCatalog.Track track(String id, Supplier<Map<?, ?>> fetcher) {
         if (id == null || !id.matches("[A-Za-z0-9]{22}")) {
             throw new ApplicationException(ErrorType.INVALID_INPUT, "Música inválida.");
         }
-        Map data = get(email, "tracks/" + id);
-        if (Boolean.FALSE.equals(data.get("is_playable")) || !(data.get("duration_ms") instanceof Number duration) || duration.longValue() <= 0) {
+        Map<?, ?> data = fetcher.get();
+        if (data == null || Boolean.FALSE.equals(data.get("is_playable"))
+                || !(data.get("duration_ms") instanceof Number duration) || duration.longValue() <= 0) {
             throw new ApplicationException(ErrorType.CONFLICT, "Esta música não está disponível para reprodução.");
         }
         List<Map> artists = (List<Map>) data.get("artists");
