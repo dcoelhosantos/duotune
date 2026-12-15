@@ -43,7 +43,7 @@ public class DuoDedicationService {
     @Transactional
     public void createDedication(String email, DedicationRequest request) {
         requireSupportedRecord();
-        User sender = userRepository.findByEmail(email).orElseThrow();
+        User sender = user(email);
 
         Long activeDuoId = duoRepository.findActiveDuoId(sender.getId())
                 .orElseThrow(() -> new BusinessException(ErrorType.FORBIDDEN, "Você não possui um Duo ativo."));
@@ -90,7 +90,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public DedicationResponse getPendingDedication(String email) {
         requireSupportedRecord();
-        User receiver = userRepository.findByEmail(email).orElseThrow();
+        User receiver = user(email);
 
         Optional<Long> activeDuoId = duoRepository.findActiveDuoId(receiver.getId());
         if (activeDuoId.isEmpty()) {
@@ -140,7 +140,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public List<DedicationResponse> getSentDedications(String email) {
         requireSupportedRecord();
-        User sender = userRepository.findByEmail(email).orElseThrow();
+        User sender = user(email);
         return dedicationRepository.findBySenderIdOrderByScheduledDateDesc(sender.getId())
                 .stream()
                 .map(d -> new DedicationResponse(d.getId(), d.getTrackSpotifyId(), d.getTitle(), d.getArtist(),
@@ -151,7 +151,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public List<DedicationResponse> getReceivedDedications(String email) {
         requireSupportedRecord();
-        User receiver = userRepository.findByEmail(email).orElseThrow();
+        User receiver = user(email);
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
 
         // Descobre o ID do parceiro atual (se houver)
@@ -185,6 +185,12 @@ public class DuoDedicationService {
         }
 
         dedicationRepository.delete(dedication);
+    }
+
+    private User user(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
+                        "Usuário não encontrado. Entre novamente no DuoTune."));
     }
 
     private void requireSupportedRecord() {

@@ -40,6 +40,18 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(422, multiResponse.getStatusCode().value());
         assertEquals("INSUFFICIENT_HISTORY", ((ErrorResponse) multiResponse.getBody()).code());
+
+        MockHttpServletRequest partyCurrent = new MockHttpServletRequest("GET", "/api/v1/partytune/parties/current");
+        partyCurrent.setRequestURI("/api/v1/partytune/parties/current");
+
+        var partyResponse = new GlobalExceptionHandler().business(
+                new BusinessException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente."),
+                partyCurrent);
+
+        assertEquals(401, partyResponse.getStatusCode().value());
+        ErrorResponse partyBody = (ErrorResponse) partyResponse.getBody();
+        assertEquals("REQUEST_FAILED", partyBody.code());
+        assertEquals("Usuário não encontrado. Entre novamente.", partyBody.message());
     }
 
     @Test void mapsCodeBasedBusinessExceptionAndTechnicalApplicationException() {
