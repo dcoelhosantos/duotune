@@ -2,6 +2,7 @@ package br.com.duotune.integration.spotify;
 
 import br.com.duotune.dto.RecentPlay;
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 
 import br.com.duotune.model.User;
@@ -48,14 +49,14 @@ public class SpotifyHistoryService {
                 return fetch(user, true);
             }
         } catch (HttpClientErrorException.Forbidden denied) {
-            throw new ApplicationException(ErrorType.CONFLICT,
+            throw new BusinessException(ErrorType.CONFLICT,
                     user.getName() + " precisa autorizar a leitura do histórico. Reconecte o Spotify no perfil dessa pessoa. Se persistir, verifique o acesso da conta ao aplicativo Spotify.");
         } catch (HttpClientErrorException.TooManyRequests limited) {
             throw new ApplicationException(ErrorType.RATE_LIMITED,
                     "O Spotify limitou as consultas. Aguarde alguns minutos antes de tentar novamente.");
-        } catch (ApplicationException error) {
+        } catch (BusinessException error) {
             if (error.getType() == ErrorType.CONFLICT) {
-                throw new ApplicationException(ErrorType.CONFLICT,
+                throw new BusinessException(ErrorType.CONFLICT,
                         user.getName() + " precisa conectar ou reconectar o Spotify no próprio perfil.");
             }
             throw error;

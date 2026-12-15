@@ -16,6 +16,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.UserRepository;
@@ -56,7 +57,7 @@ public class SpotifyOAuthService {
 
     // Busca o usuário do DuoTune pelo e-mail da autenticação.
     public User user(String email) {
-        return users.findByEmail(email).orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
+        return users.findByEmail(email).orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
     }
 
     // Monta a URL de autorização com as permissões e o state que será validado no retorno.
@@ -93,7 +94,7 @@ public class SpotifyOAuthService {
     // Troca o código autorizado por tokens e vincula a conta Spotify ao usuário do DuoTune.
     // A sincronização evita trocas simultâneas nesta instância do serviço.
     public synchronized void connect(Long userId, String code) {
-        var user = users.findById(userId).orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
+        var user = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
         var form = new LinkedMultiValueMap<String, String>();
         form.add("grant_type", "authorization_code");
         form.add("code", code);
@@ -124,7 +125,7 @@ public class SpotifyOAuthService {
     // Retorna o token atual ou renova quando solicitado ou próximo do vencimento.
     public synchronized Map<String, Object> token(String email, boolean force) {
         var user = user(email);
-        if (user.getSpotifyRefreshToken() == null) throw new ApplicationException(ErrorType.CONFLICT, "Conecte sua conta Spotify no perfil.");
+        if (user.getSpotifyRefreshToken() == null) throw new BusinessException(ErrorType.CONFLICT, "Conecte sua conta Spotify no perfil.");
         // Renova com um minuto de antecedência para não entregar um token prestes a vencer.
         if (force || user.getSpotifyExpiresAt() == null || user.getSpotifyExpiresAt().isBefore(Instant.now().plusSeconds(60))) {
             var form = new LinkedMultiValueMap<String, String>();
@@ -142,7 +143,7 @@ public class SpotifyOAuthService {
                 user.setSpotifyRefreshToken(null);
                 user.setSpotifyExpiresAt(null);
                 users.save(user);
-                throw new ApplicationException(ErrorType.CONFLICT, "A conexão expirou. Conecte o Spotify novamente.");
+                throw new BusinessException(ErrorType.CONFLICT, "A conexão expirou. Conecte o Spotify novamente.");
             }
         }
         // O SDK recebe apenas o access token; o refresh token permanece no backend.

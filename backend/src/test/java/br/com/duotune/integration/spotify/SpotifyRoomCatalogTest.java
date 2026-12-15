@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class SpotifyRoomCatalogTest {
                         MediaType.APPLICATION_JSON));
 
         SpotifyRoomCatalog catalog = new SpotifyRoomCatalog(oauth, http);
-        ApplicationException error = assertThrows(ApplicationException.class,
+        BusinessException error = assertThrows(BusinessException.class,
                 () -> catalog.requirePremium("person@example.com"));
 
         assertEquals(ErrorType.CONFLICT, error.getType());

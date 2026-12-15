@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import java.time.Instant;
 import java.util.*;
@@ -40,14 +40,14 @@ class MusicalMatchServiceTest {
     }
     @Test void unpairedUserCannotReadOrCalculateAnotherDuosMatch() {
         when(duos.findActiveDuoId(1L)).thenReturn(Optional.empty());
-        assertEquals(ErrorType.NOT_FOUND, assertThrows(ApplicationException.class, () -> service.overview(first.getEmail())).getType());
-        assertThrows(ApplicationException.class, () -> service.calculate(first.getEmail()));
+        assertEquals(ErrorType.NOT_FOUND, assertThrows(BusinessException.class, () -> service.overview(first.getEmail())).getType());
+        assertThrows(BusinessException.class, () -> service.calculate(first.getEmail()));
         verifyNoInteractions(matches, spotify);
     }
     @Test void failedOrEmptySpotifyHistoryDoesNotOverwriteSavedResults() {
         when(spotify.recent(first)).thenReturn(List.of());
         when(spotify.recent(second)).thenReturn(List.of());
-        assertEquals(ErrorType.UNPROCESSABLE, assertThrows(ApplicationException.class, () -> service.calculate(first.getEmail())).getType());
+        assertEquals(ErrorType.UNPROCESSABLE, assertThrows(BusinessException.class, () -> service.calculate(first.getEmail())).getType());
         verify(matches, never()).save(any());
     }
     @Test void storesBothSamplesAndReturnsOnlySharedItems() {

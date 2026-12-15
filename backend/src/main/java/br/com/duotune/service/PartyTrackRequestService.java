@@ -6,7 +6,6 @@ import br.com.duotune.dto.PartyTrackRequestDtos.GuestRoomView;
 import br.com.duotune.dto.PartyTrackRequestDtos.TrackRequestInfo;
 import br.com.duotune.dto.RoomDtos.State;
 import br.com.duotune.dto.TrackResponseDTO;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.ParticipantGroup;
@@ -202,7 +201,7 @@ public class PartyTrackRequestService {
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

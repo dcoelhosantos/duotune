@@ -8,7 +8,7 @@ import br.com.duotune.dto.RoomDtos.AddTrackRequest;
 import br.com.duotune.dto.RoomDtos.PlaybackRequest;
 import br.com.duotune.dto.RoomDtos.ReadyRequest;
 import br.com.duotune.dto.RoomDtos.State;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.GroupParticipant;
 import br.com.duotune.framework.model.ParticipantGroup;
@@ -134,14 +134,14 @@ class PartyTunePlaybackControlTest {
         roomService.subscribe(DJ_EMAIL, "/topic/duos/42/room", "dj-session", "sub-1");
         State queued = roomService.addTrack(DJ_EMAIL, new AddTrackRequest(TRACK_1));
 
-        ApplicationException notReady = assertThrows(ApplicationException.class,
+        BusinessException notReady = assertThrows(BusinessException.class,
                 () -> roomService.playback(DJ_EMAIL, new PlaybackRequest("PLAY", null, queued.playback().revision())));
         assertEquals(ErrorType.CONFLICT, notReady.getType());
         assertEquals(roomPolicy.playbackUnavailableMessage(), notReady.getMessage());
 
-        doThrow(new ApplicationException(ErrorType.CONFLICT, "É necessário Spotify Premium para habilitar a reprodução na sala."))
+        doThrow(new BusinessException(ErrorType.CONFLICT, "É necessário Spotify Premium para habilitar a reprodução na sala."))
                 .when(catalog).requirePremium(DJ_EMAIL);
-        ApplicationException nonPremium = assertThrows(ApplicationException.class,
+        BusinessException nonPremium = assertThrows(BusinessException.class,
                 () -> roomService.readiness(DJ_EMAIL, new ReadyRequest(CLIENT_ID, true)));
         assertEquals(ErrorType.CONFLICT, nonPremium.getType());
 
@@ -172,21 +172,21 @@ class PartyTunePlaybackControlTest {
 
         clearInvocations(catalog);
 
-        ApplicationException readinessDenied = assertThrows(ApplicationException.class,
+        BusinessException readinessDenied = assertThrows(BusinessException.class,
                 () -> roomService.readiness(NON_DJ_EMAIL, new ReadyRequest(OTHER_CLIENT_ID, true)));
         assertEquals(ErrorType.FORBIDDEN, readinessDenied.getType());
         assertEquals(roomPolicy.playbackPermissionDeniedMessage(), readinessDenied.getMessage());
 
-        ApplicationException addDenied = assertThrows(ApplicationException.class,
+        BusinessException addDenied = assertThrows(BusinessException.class,
                 () -> roomService.addTrack(NON_DJ_EMAIL, new AddTrackRequest(TRACK_2)));
         assertEquals(ErrorType.FORBIDDEN, addDenied.getType());
         assertEquals(roomPolicy.queuePermissionDeniedMessage(), addDenied.getMessage());
 
-        ApplicationException removeDenied = assertThrows(ApplicationException.class,
+        BusinessException removeDenied = assertThrows(BusinessException.class,
                 () -> roomService.removeTrack(NON_DJ_EMAIL, queued.queue().get(0).id()));
         assertEquals(ErrorType.FORBIDDEN, removeDenied.getType());
 
-        ApplicationException playbackDenied = assertThrows(ApplicationException.class,
+        BusinessException playbackDenied = assertThrows(BusinessException.class,
                 () -> roomService.playback(NON_DJ_EMAIL, new PlaybackRequest("PLAY", null, queued.playback().revision())));
         assertEquals(ErrorType.FORBIDDEN, playbackDenied.getType());
         assertEquals(roomPolicy.playbackPermissionDeniedMessage(), playbackDenied.getMessage());

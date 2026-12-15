@@ -2,6 +2,7 @@ package br.com.duotune.integration.spotify;
 
 import br.com.duotune.port.music.TrackCatalog;
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +47,7 @@ public class SpotifyRoomCatalog {
                 if (result == null) throw new ApplicationException(ErrorType.INTEGRATION_FAILURE, "Resposta vazia do Spotify.");
                 return result;
             } catch (HttpClientErrorException.Unauthorized error) {
-                if (attempt == 1) throw new ApplicationException(ErrorType.CONFLICT, "Reconecte o Spotify no perfil.");
+                if (attempt == 1) throw new BusinessException(ErrorType.CONFLICT, "Reconecte o Spotify no perfil.");
             } catch (HttpClientErrorException.TooManyRequests error) {
                 throw new ApplicationException(ErrorType.RATE_LIMITED,
                         "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
@@ -60,7 +61,7 @@ public class SpotifyRoomCatalog {
     public void requirePremium(String email) {
         Object product = get(email, "me").get("product");
         if (product != null && !"premium".equals(product)) {
-            throw new ApplicationException(ErrorType.CONFLICT, "É necessário Spotify Premium para habilitar a reprodução na sala.");
+            throw new BusinessException(ErrorType.CONFLICT, "É necessário Spotify Premium para habilitar a reprodução na sala.");
         }
     }
 
@@ -71,12 +72,12 @@ public class SpotifyRoomCatalog {
     @SuppressWarnings({"rawtypes", "unchecked"})
     TrackCatalog.Track track(String id, Supplier<Map<?, ?>> fetcher) {
         if (id == null || !id.matches("[A-Za-z0-9]{22}")) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Música inválida.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Música inválida.");
         }
         Map<?, ?> data = fetcher.get();
         if (data == null || Boolean.FALSE.equals(data.get("is_playable"))
                 || !(data.get("duration_ms") instanceof Number duration) || duration.longValue() <= 0) {
-            throw new ApplicationException(ErrorType.CONFLICT, "Esta música não está disponível para reprodução.");
+            throw new BusinessException(ErrorType.CONFLICT, "Esta música não está disponível para reprodução.");
         }
         List<Map> artists = (List<Map>) data.get("artists");
         Map album = (Map) data.get("album");

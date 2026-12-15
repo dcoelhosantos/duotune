@@ -8,7 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import br.com.duotune.dto.ProfileRequest;
 import br.com.duotune.dto.UserResponse;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.DuoRepository;
@@ -36,7 +36,7 @@ public class ProfileService {
     public UserResponse update(String email, ProfileRequest request) {
         if (request == null || request.name() == null || request.name().trim().isEmpty()
                 || request.name().trim().length() > 100) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Informe um nome de até 100 caracteres.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Informe um nome de até 100 caracteres.");
         }
         User user = user(email);
         user.setName(request.name().trim());
@@ -46,7 +46,7 @@ public class ProfileService {
     @Transactional
     public UserResponse updatePhoto(String email, MultipartFile file) throws IOException {
         if (file == null) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Escolha uma imagem de até 2 MB.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Escolha uma imagem de até 2 MB.");
         }
         User user = user(email);
         user.setProfileImageUrl(images.createProfileImage(file));
@@ -62,11 +62,11 @@ public class ProfileService {
 
     private User user(String email) {
         if (email == null || email.isBlank()) {
-            throw new ApplicationException(ErrorType.UNAUTHENTICATED,
+            throw new BusinessException(ErrorType.UNAUTHENTICATED,
                     "Usuário não encontrado. Entre novamente no DuoTune.");
         }
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente no DuoTune."));
     }
 

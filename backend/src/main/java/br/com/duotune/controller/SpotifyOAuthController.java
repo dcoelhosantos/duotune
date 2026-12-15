@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
 
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.integration.spotify.SpotifyFacade;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -74,7 +75,7 @@ public class SpotifyOAuthController {
                 try {
                     spotify.connect(pending.userId(), code);
                     result = "connected";
-                } catch (RestClientException | ApplicationException e) {
+                } catch (RestClientException | ApplicationException | BusinessException e) {
                     result = "error";
                 }
             }

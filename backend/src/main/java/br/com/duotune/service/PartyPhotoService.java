@@ -4,7 +4,6 @@ import br.com.duotune.dto.PartyGuestDtos.SessionInfo;
 import br.com.duotune.dto.PartyPhotoDtos.AlbumDetails;
 import br.com.duotune.dto.PartyPhotoDtos.AlbumSummary;
 import br.com.duotune.dto.PartyPhotoDtos.PhotoInfo;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.ExperienceRecordType;
@@ -148,7 +147,7 @@ public class PartyPhotoService {
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

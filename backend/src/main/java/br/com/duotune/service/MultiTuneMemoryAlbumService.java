@@ -5,7 +5,6 @@ import br.com.duotune.dto.MultiTuneMemoryDtos.CreateAlbumRequest;
 import br.com.duotune.dto.MultiTuneMemoryDtos.CreatePhotoMessageRequest;
 import br.com.duotune.dto.MultiTuneMemoryDtos.PhotoInfo;
 import br.com.duotune.dto.MultiTuneMemoryDtos.PhotoMessageInfo;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.ExperienceRecordType;
@@ -140,7 +139,7 @@ public class MultiTuneMemoryAlbumService {
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

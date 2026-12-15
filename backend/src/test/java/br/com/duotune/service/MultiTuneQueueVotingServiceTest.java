@@ -5,7 +5,6 @@ import br.com.duotune.dto.MultiTuneVotingDtos.CreateTrackProposalRequest;
 import br.com.duotune.dto.MultiTuneVotingDtos.TrackProposalInfo;
 import br.com.duotune.dto.RoomDtos.AddTrackRequest;
 import br.com.duotune.dto.RoomDtos.State;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.GroupParticipant;
@@ -130,7 +129,7 @@ class MultiTuneQueueVotingServiceTest {
     @Test
     void proposeRejectsOfflineUserAndDuplicatePendingTrack() {
         when(roomService.isOnlineInGroup(40L, ana.getId())).thenReturn(false);
-        ApplicationException offline = assertThrows(ApplicationException.class,
+        BusinessException offline = assertThrows(BusinessException.class,
                 () -> service.propose(ana.getEmail(), new CreateTrackProposalRequest(TRACK_ID)));
         assertEquals(ErrorType.CONFLICT, offline.getType());
 
@@ -288,7 +287,7 @@ class MultiTuneQueueVotingServiceTest {
         assertEquals(1, realRoomService.onlineMemberCount(participantGroup));
 
         // Adição direta à fila segue bloqueada pela política MultiTune
-        ApplicationException denied = assertThrows(ApplicationException.class,
+        BusinessException denied = assertThrows(BusinessException.class,
                 () -> realRoomService.addTrack(ana.getEmail(), new AddTrackRequest(TRACK_ID)));
         assertEquals(ErrorType.FORBIDDEN, denied.getType());
 

@@ -10,7 +10,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.User;
 import br.com.duotune.port.music.TrackCatalog;
@@ -124,15 +124,15 @@ class SpotifyFacadeTrackFallbackTest {
         SpotifyRoomCatalog catalog = new SpotifyRoomCatalog(oauth, new RestTemplate());
         SpotifyFacade facade = new SpotifyFacade(oauth, search, catalog, history);
 
-        ApplicationException invalid = assertThrows(ApplicationException.class,
+        BusinessException invalid = assertThrows(BusinessException.class,
                 () -> facade.track("member@mail.com", "../me"));
         assertEquals(ErrorType.INVALID_INPUT, invalid.getType());
 
-        ApplicationException unplayable = assertThrows(ApplicationException.class,
+        BusinessException unplayable = assertThrows(BusinessException.class,
                 () -> facade.track("member@mail.com", TRACK_ID));
         assertEquals(ErrorType.CONFLICT, unplayable.getType());
 
-        ApplicationException notFound = assertThrows(ApplicationException.class,
+        BusinessException notFound = assertThrows(BusinessException.class,
                 () -> facade.track("member@mail.com", "1111111111111111111111"));
         assertEquals(ErrorType.NOT_FOUND, notFound.getType());
 

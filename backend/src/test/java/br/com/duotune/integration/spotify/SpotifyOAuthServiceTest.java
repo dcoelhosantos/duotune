@@ -11,7 +11,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.UserRepository;
@@ -77,7 +77,7 @@ class SpotifyOAuthServiceTest {
 
         SpotifyOAuthService spotify = new SpotifyOAuthService(users, "client", "secret", "https://app.test/callback", http);
 
-        ApplicationException error = assertThrows(ApplicationException.class,
+        BusinessException error = assertThrows(BusinessException.class,
                 () -> spotify.token(user.getEmail(), false));
 
         assertEquals(ErrorType.CONFLICT, error.getType());

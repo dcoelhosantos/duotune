@@ -15,7 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import java.util.*;
 
@@ -39,10 +39,10 @@ public class MusicalMatchService {
 
     // O cliente nunca escolhe o casal ou os usuários consultados.
     private Duo activeDuo(String email) {
-        User user = users.findByEmail(email).orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED));
+        User user = users.findByEmail(email).orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED));
         Long id = duos.findActiveDuoId(user.getId()).orElseThrow(() ->
-                new ApplicationException(ErrorType.NOT_FOUND, "Forme seu Duo para descobrir o match musical."));
-        return duos.findById(id).orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND));
+                new BusinessException(ErrorType.NOT_FOUND, "Forme seu Duo para descobrir o match musical."));
+        return duos.findById(id).orElseThrow(() -> new BusinessException(ErrorType.NOT_FOUND));
     }
 
     public MatchResponse.Overview overview(String email) {
@@ -60,13 +60,13 @@ public class MusicalMatchService {
         List<RecentPlay> first = listeningHistory.recent(duo.getUser1());
         List<RecentPlay> second = listeningHistory.recent(duo.getUser2());
         if (first.isEmpty() || second.isEmpty()) {
-            throw new ApplicationException(ErrorType.UNPROCESSABLE,
+            throw new BusinessException(ErrorType.UNPROCESSABLE,
                     "Dados insuficientes: os dois precisam ter músicas no histórico recente do Spotify. Ouçam algumas faixas e tentem novamente.");
         }
         var score = MatchCalculator.calculate(first, second);
         return transactions.execute(status -> {
             Duo current = activeDuo(email);
-            if (!current.getId().equals(duo.getId())) throw new ApplicationException(ErrorType.CONFLICT,
+            if (!current.getId().equals(duo.getId())) throw new BusinessException(ErrorType.CONFLICT,
                     "Seu Duo mudou durante o cálculo. Atualize a página.");
             MusicalMatch match = new MusicalMatch(current, score);
             first.forEach(play -> match.getEntries().add(new MatchListeningEntry(match, current.getUser1(), play)));
