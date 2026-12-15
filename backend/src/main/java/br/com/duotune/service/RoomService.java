@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 
 import java.time.Instant;
@@ -48,11 +48,11 @@ public class RoomService {
     }
 
     private User user(String email) {
-        return users.findByEmail(email).orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED, "Entre novamente para acessar a sala."));
+        return users.findByEmail(email).orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED, "Entre novamente para acessar a sala."));
     }
     private ParticipantGroup group(User user) {
         return participantLinks.findActiveGroupFor(user.getId())
-                .orElseThrow(() -> new ApplicationException(ErrorType.CONFLICT, participantLinks.noActiveGroupMessage()));
+                .orElseThrow(() -> new BusinessException(ErrorType.CONFLICT, participantLinks.noActiveGroupMessage()));
     }
 
     private boolean playbackReady(Room room) {
@@ -64,19 +64,19 @@ public class RoomService {
 
     private void requireQueueControl(ParticipantGroup group, Long accountId) {
         if (!roomPolicy.canManageQueue(group, accountId)) {
-            throw new ApplicationException(ErrorType.FORBIDDEN, roomPolicy.queuePermissionDeniedMessage());
+            throw new BusinessException(ErrorType.FORBIDDEN, roomPolicy.queuePermissionDeniedMessage());
         }
     }
 
     private void requirePlaybackEnable(ParticipantGroup group, Long accountId) {
         if (!roomPolicy.canEnablePlayback(group, accountId)) {
-            throw new ApplicationException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
+            throw new BusinessException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
         }
     }
 
     private void requirePlaybackControl(ParticipantGroup group, Long accountId) {
         if (!roomPolicy.canControlPlayback(group, accountId)) {
-            throw new ApplicationException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
+            throw new BusinessException(ErrorType.FORBIDDEN, roomPolicy.playbackPermissionDeniedMessage());
         }
     }
 
@@ -110,13 +110,13 @@ public class RoomService {
         User user = user(email);
         ParticipantGroup group = group(user);
         if (!Objects.equals(group.id(), expectedGroupId)) {
-            throw new ApplicationException(ErrorType.CONFLICT, participantLinks.groupChangedMessage());
+            throw new BusinessException(ErrorType.CONFLICT, participantLinks.groupChangedMessage());
         }
         Room room = rooms.getOrCreate(group);
         synchronized (room) {
             requireQueueControl(group, user.getId());
             if (room.queue.size() >= 99) {
-                throw new ApplicationException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
+                throw new BusinessException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
             }
             room.queue.add(new QueueEntry(UUID.randomUUID().toString(), track, user.getId()));
             if (room.queue.size() == 1) playbackChanged(room, 0, false);
@@ -135,7 +135,7 @@ public class RoomService {
         Room room = rooms.getOrCreate(group);
         synchronized (room) {
             if (room.queue.size() >= 99) {
-                throw new ApplicationException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
+                throw new BusinessException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
             }
             room.queue.add(new QueueEntry(UUID.randomUUID().toString(), track, addedByUserId));
             if (room.queue.size() == 1) playbackChanged(room, 0, false);
@@ -172,14 +172,14 @@ public class RoomService {
         Long id = group.id();
         String text = request.text() == null ? "" : request.text().strip();
         if (text.isEmpty() || text.length() > 800) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Escreva uma mensagem de até 800 caracteres.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Escreva uma mensagem de até 800 caracteres.");
         }
         try { UUID.fromString(request.clientId()); }
-        catch (Exception error) { throw new ApplicationException(ErrorType.INVALID_INPUT, "Identificador da mensagem inválido. Tente novamente."); }
+        catch (Exception error) { throw new BusinessException(ErrorType.INVALID_INPUT, "Identificador da mensagem inválido. Tente novamente."); }
         Room room = rooms.getOrCreate(group);
         synchronized (room) {
             if (!online(room).contains(user.getId())) {
-                throw new ApplicationException(ErrorType.CONFLICT, "Conecte-se à sala antes de enviar uma mensagem.");
+                throw new BusinessException(ErrorType.CONFLICT, "Conecte-se à sala antes de enviar uma mensagem.");
             }
             if (room.messages.stream().anyMatch(message -> message.senderId().equals(user.getId()) && message.clientId().equals(request.clientId()))) {
                 return state(id, room);
@@ -187,7 +187,7 @@ public class RoomService {
             Instant now = Instant.now();
             Instant previous = room.lastMessageAt.get(user.getId());
             if (previous != null && previous.plusMillis(500).isAfter(now)) {
-                throw new ApplicationException(ErrorType.RATE_LIMITED, "Aguarde um instante antes de enviar outra mensagem.");
+                throw new BusinessException(ErrorType.RATE_LIMITED, "Aguarde um instante antes de enviar outra mensagem.");
             }
             room.lastMessageAt.put(user.getId(), now);
             room.messages.addLast(new ChatMessage(UUID.randomUUID().toString(), request.clientId(), user.getId(), user.getName(), text, now));
@@ -328,7 +328,7 @@ public class RoomService {
     }
 
     private void requireOnline(Room room, Long userId) {
-        if (!online(room).contains(userId)) throw new ApplicationException(ErrorType.CONFLICT, "Entre na sala para alterar a fila ou o player.");
+        if (!online(room).contains(userId)) throw new BusinessException(ErrorType.CONFLICT, "Entre na sala para alterar a fila ou o player.");
     }
 
     public State addTrack(String email, AddTrackRequest request) {
@@ -341,7 +341,7 @@ public class RoomService {
         synchronized (room) {
             requireOnline(room, user.getId());
             requireQueueControl(group, user.getId());
-            if (room.queue.size() >= 99) throw new ApplicationException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
+            if (room.queue.size() >= 99) throw new BusinessException(ErrorType.CONFLICT, "A fila comporta até 99 músicas.");
             room.queue.add(new QueueEntry(UUID.randomUUID().toString(), track, user.getId()));
             if (room.queue.size() == 1) playbackChanged(room, 0, false);
             return publish(id, room);
@@ -366,7 +366,7 @@ public class RoomService {
             entries.add(new QueueEntry(UUID.randomUUID().toString(), track, user.getId()));
         }
         ParticipantGroup currentGroup = group(user);
-        if (!id.equals(currentGroup.id())) throw new ApplicationException(ErrorType.CONFLICT, participantLinks.groupChangedMessage());
+        if (!id.equals(currentGroup.id())) throw new BusinessException(ErrorType.CONFLICT, participantLinks.groupChangedMessage());
         rooms.getOrCreate(currentGroup);
         synchronized (room) {
             requireOnline(room, user.getId());
@@ -381,7 +381,7 @@ public class RoomService {
 
     private void requirePlaylistCapacity(Room room, int count) {
         int available = 99 - room.queue.size();
-        if (count > available) throw new ApplicationException(ErrorType.CONFLICT,
+        if (count > available) throw new BusinessException(ErrorType.CONFLICT,
                 "A seleção tem " + count + " músicas e restam " + available + " vagas na fila (limite de 99). Nenhuma música foi adicionada.");
     }
 
@@ -406,7 +406,7 @@ public class RoomService {
         ParticipantGroup group = group(user);
         Long id = group.id();
         if (request.clientId() == null || !request.clientId().matches("[a-fA-F0-9-]{36}"))
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Identificador do player inválido.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Identificador do player inválido.");
         Room room = rooms.getOrCreate(group);
         boolean verify;
         synchronized (room) {
@@ -421,17 +421,17 @@ public class RoomService {
             if (request.ready()) {
                 requireOnline(room, user.getId());
                 if (!access.isClientActive(user.getId(), request.clientId()))
-                    throw new ApplicationException(ErrorType.CONFLICT, "Reconecte esta aba à sala antes de habilitar o áudio.");
+                    throw new BusinessException(ErrorType.CONFLICT, "Reconecte esta aba à sala antes de habilitar o áudio.");
                 var existing = room.ready.get(user.getId());
                 long now = System.currentTimeMillis();
                 boolean renewingSameClient = existing != null && existing.expiresAt() > now && existing.clientId().equals(request.clientId());
                 if (existing != null && existing.expiresAt() > now && !existing.clientId().equals(request.clientId()))
-                    throw new ApplicationException(ErrorType.CONFLICT, "Seu áudio já está habilitado em outra aba. Saia da sala nessa aba primeiro.");
+                    throw new BusinessException(ErrorType.CONFLICT, "Seu áudio já está habilitado em outra aba. Saia da sala nessa aba primeiro.");
                 for (var participant : ready(room)) {
                     if (!participant.userId().equals(user.getId())) {
                         var partner = users.findById(participant.userId()).orElse(null);
                         if (partner != null && user.getSpotifyId() != null && user.getSpotifyId().equals(partner.getSpotifyId()))
-                            throw new ApplicationException(ErrorType.CONFLICT, "Cada participante deve conectar sua própria conta Spotify Premium.");
+                            throw new BusinessException(ErrorType.CONFLICT, "Cada participante deve conectar sua própria conta Spotify Premium.");
                     }
                 }
                 room.ready.put(user.getId(), new ReadyLease(request.clientId(), now + 90000));
@@ -462,10 +462,10 @@ public class RoomService {
         synchronized (room) {
             requireOnline(room, user.getId());
             requirePlaybackControl(group, user.getId());
-            if (request.revision() != room.playbackRevision) throw new ApplicationException(ErrorType.CONFLICT, "O player mudou. Tente novamente.");
+            if (request.revision() != room.playbackRevision) throw new BusinessException(ErrorType.CONFLICT, "O player mudou. Tente novamente.");
             if (!"PAUSE".equals(request.action()) && !playbackReady(room))
-                throw new ApplicationException(ErrorType.CONFLICT, roomPolicy.playbackUnavailableMessage());
-            if (room.queue.isEmpty()) throw new ApplicationException(ErrorType.CONFLICT, "Adicione uma música à fila.");
+                throw new BusinessException(ErrorType.CONFLICT, roomPolicy.playbackUnavailableMessage());
+            if (room.queue.isEmpty()) throw new BusinessException(ErrorType.CONFLICT, "Adicione uma música à fila.");
             switch (request.action() == null ? "" : request.action()) {
                 case "PLAY" -> {
                     if (position(room) >= room.queue.get(0).track().durationMs()) {
@@ -478,14 +478,14 @@ public class RoomService {
                 case "PAUSE" -> playbackChanged(room, position(room), false);
                 case "SEEK" -> {
                     if (request.positionMs() == null || request.positionMs() < 0 || request.positionMs() >= room.queue.get(0).track().durationMs())
-                        throw new ApplicationException(ErrorType.INVALID_INPUT, "Posição da música inválida.");
+                        throw new BusinessException(ErrorType.INVALID_INPUT, "Posição da música inválida.");
                     playbackChanged(room, request.positionMs(), room.playing);
                 }
                 case "NEXT" -> {
                     room.queue.remove(0);
                     playbackChanged(room, 0, room.playing && !room.queue.isEmpty());
                 }
-                default -> throw new ApplicationException(ErrorType.INVALID_INPUT, "Comando de reprodução inválido.");
+                default -> throw new BusinessException(ErrorType.INVALID_INPUT, "Comando de reprodução inválido.");
             }
             return publish(id, room);
         }

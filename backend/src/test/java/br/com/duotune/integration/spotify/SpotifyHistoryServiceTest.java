@@ -5,6 +5,7 @@ import java.util.Map;
 
 import br.com.duotune.model.User;
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.integration.spotify.SpotifyHistoryService.Artist;
 import br.com.duotune.integration.spotify.SpotifyHistoryService.Item;
@@ -57,7 +58,7 @@ class SpotifyHistoryServiceTest {
         var user = new User(); user.setEmail("test@example.com"); user.setName("Pessoa do Duo");
         when(oauth.token(user.getEmail(), false)).thenReturn(Map.of("access_token", "token"));
         server.expect(anything()).andRespond(withStatus(HttpStatus.FORBIDDEN));
-        var error = assertThrows(ApplicationException.class, () -> new SpotifyHistoryService(oauth, http).recent(user));
+        var error = assertThrows(BusinessException.class, () -> new SpotifyHistoryService(oauth, http).recent(user));
         assertEquals(ErrorType.CONFLICT, error.getType());
         assertTrue(error.getMessage().contains("Pessoa do Duo"));
         server.verify();

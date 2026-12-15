@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 import br.com.duotune.dto.ProfileRequest;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.User;
 import br.com.duotune.repository.DuoRepository;
@@ -56,11 +56,11 @@ class ProfileServiceTest {
 
     @Test
     void updateRejectsEmptyOrOverlongName() {
-        var emptyError = assertThrows(ApplicationException.class, () ->
+        var emptyError = assertThrows(BusinessException.class, () ->
                 service.update("user@example.com", new ProfileRequest("   ")));
         assertEquals(ErrorType.INVALID_INPUT, emptyError.getType());
 
-        var longNameError = assertThrows(ApplicationException.class, () ->
+        var longNameError = assertThrows(BusinessException.class, () ->
                 service.update("user@example.com", new ProfileRequest("a".repeat(101))));
         assertEquals(ErrorType.INVALID_INPUT, longNameError.getType());
 
@@ -90,12 +90,12 @@ class ProfileServiceTest {
     @Test
     void updatePhotoRejectsEmptyOrInvalidImage() {
         var emptyFile = new MockMultipartFile("file", "empty.png", "image/png", new byte[0]);
-        var emptyError = assertThrows(ApplicationException.class, () ->
+        var emptyError = assertThrows(BusinessException.class, () ->
                 service.updatePhoto("user@example.com", emptyFile));
         assertEquals(ErrorType.INVALID_INPUT, emptyError.getType());
 
         var invalidFile = new MockMultipartFile("file", "not-image.txt", "text/plain", "texto".getBytes());
-        var invalidError = assertThrows(ApplicationException.class, () ->
+        var invalidError = assertThrows(BusinessException.class, () ->
                 service.updatePhoto("user@example.com", invalidFile));
         assertEquals(ErrorType.INVALID_INPUT, invalidError.getType());
 

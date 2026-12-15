@@ -3,7 +3,7 @@ package br.com.duotune.instance.multitune;
 import br.com.duotune.config.StompAccessInterceptor;
 import br.com.duotune.dto.RoomDtos.Member;
 import br.com.duotune.dto.RoomDtos.RoomInfo;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.integration.room.RoomPublisher;
 import br.com.duotune.model.MultiTuneGroup;
@@ -128,12 +128,12 @@ class MultiTuneRoomAccessTest {
 
     @Test
     void rejectsUsersWithoutActiveGroupInRestAndStomp() {
-        ApplicationException noGroupError = assertThrows(ApplicationException.class,
+        BusinessException noGroupError = assertThrows(BusinessException.class,
                 () -> roomService.current(outsider.getEmail()));
         assertEquals(ErrorType.CONFLICT, noGroupError.getType());
         assertEquals(linkPolicy.noActiveGroupMessage(), noGroupError.getMessage());
 
-        ApplicationException formingError = assertThrows(ApplicationException.class,
+        BusinessException formingError = assertThrows(BusinessException.class,
                 () -> roomService.current(formingUser.getEmail()));
         assertEquals(ErrorType.CONFLICT, formingError.getType());
 
@@ -178,7 +178,7 @@ class MultiTuneRoomAccessTest {
         RoomInfo updated = roomService.current(ana.getEmail());
         assertEquals(List.of(1L, 2L, 3L), updated.members().stream().map(Member::id).toList());
         assertEquals(List.of(1L), updated.state().onlineUserIds());
-        assertThrows(ApplicationException.class, () -> roomService.current(davi.getEmail()));
+        assertThrows(BusinessException.class, () -> roomService.current(davi.getEmail()));
     }
 
     @Test

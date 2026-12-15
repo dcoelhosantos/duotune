@@ -2,7 +2,6 @@ package br.com.duotune.service;
 
 import br.com.duotune.dto.MultiTuneMatchResponse;
 import br.com.duotune.dto.RecentPlay;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.MultiTuneGroup;
@@ -65,7 +64,7 @@ public class MultiTuneMatchService {
             if (histories.get(index).isEmpty()) withoutHistory.add(original.members().get(index).getName());
         }
         if (!withoutHistory.isEmpty()) {
-            throw new ApplicationException(ErrorType.UNPROCESSABLE,
+            throw new BusinessException(ErrorType.UNPROCESSABLE,
                     "Todas as pessoas do grupo precisam ter músicas no histórico recente do Spotify. "
                             + "Peça a " + String.join(", ", withoutHistory)
                             + " para ouvir algumas faixas e tentar novamente.");
@@ -76,7 +75,7 @@ public class MultiTuneMatchService {
             GroupSnapshot current = activeGroupInTransaction(email);
             if (!Objects.equals(current.group().getId(), original.group().getId())
                     || !current.memberIds().equals(original.memberIds())) {
-                throw new ApplicationException(ErrorType.CONFLICT,
+                throw new BusinessException(ErrorType.CONFLICT,
                         "O grupo ou seus participantes mudaram durante o cálculo. Atualize e tente novamente.");
             }
 
@@ -93,7 +92,7 @@ public class MultiTuneMatchService {
 
     private GroupSnapshot activeGroupInTransaction(String email) {
         User currentUser = users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
         MultiTuneGroup group = groups.findCurrentByMemberUserId(currentUser.getId())
                 .orElseThrow(() -> new BusinessException("GROUP_NOT_FOUND",

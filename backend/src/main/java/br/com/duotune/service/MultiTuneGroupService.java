@@ -5,7 +5,6 @@ import br.com.duotune.dto.MultiTuneGroupDtos.GroupInfo;
 import br.com.duotune.dto.MultiTuneGroupDtos.GroupMemberInfo;
 import br.com.duotune.dto.MultiTuneGroupDtos.InviteCodeResponse;
 import br.com.duotune.dto.MultiTuneGroupDtos.JoinGroupRequest;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.MultiTuneGroup;
@@ -249,7 +248,7 @@ public class MultiTuneGroupService {
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

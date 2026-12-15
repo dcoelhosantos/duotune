@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 
 import java.time.LocalDate;
@@ -42,10 +43,10 @@ public class DuoDedicationService {
     @Transactional
     public void createDedication(String email, DedicationRequest request) {
         requireSupportedRecord();
-        User sender = userRepository.findByEmail(email).orElseThrow();
+        User sender = user(email);
 
         Long activeDuoId = duoRepository.findActiveDuoId(sender.getId())
-                .orElseThrow(() -> new ApplicationException(ErrorType.FORBIDDEN, "Você não possui um Duo ativo."));
+                .orElseThrow(() -> new BusinessException(ErrorType.FORBIDDEN, "Você não possui um Duo ativo."));
 
         Duo duo = duoRepository.findById(activeDuoId).orElseThrow();
         User receiver = duo.getUser1().getId().equals(sender.getId()) ? duo.getUser2() : duo.getUser1();
@@ -53,14 +54,14 @@ public class DuoDedicationService {
         // Garante que o fuso horário seja respeitado na validação
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
         if (!request.scheduledDate().isAfter(today)) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "A data da surpresa deve ser no futuro.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "A data da surpresa deve ser no futuro.");
         }
 
         // Trava de leitura preventiva
         boolean alreadyScheduled = dedicationRepository.existsByReceiverIdAndScheduledDate(receiver.getId(),
                 request.scheduledDate());
         if (alreadyScheduled) {
-            throw new ApplicationException(ErrorType.CONFLICT, "Você já programou uma surpresa para este dia.");
+            throw new BusinessException(ErrorType.CONFLICT, "Você já programou uma surpresa para este dia.");
         }
 
         DuoDedication dedication = new DuoDedication();
@@ -80,7 +81,7 @@ public class DuoDedicationService {
             if (e.getMostSpecificCause() != null
                     && e.getMostSpecificCause().getMessage() != null
                     && e.getMostSpecificCause().getMessage().contains("uk_receiver_date")) {
-                throw new ApplicationException(ErrorType.CONFLICT, "Você já programou uma surpresa para este dia.");
+                throw new BusinessException(ErrorType.CONFLICT, "Você já programou uma surpresa para este dia.");
             }
             throw new ApplicationException(ErrorType.INTERNAL_FAILURE, "Erro ao processar a dedicatória.");
         }
@@ -89,7 +90,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public DedicationResponse getPendingDedication(String email) {
         requireSupportedRecord();
-        User receiver = userRepository.findByEmail(email).orElseThrow();
+        User receiver = user(email);
 
         Optional<Long> activeDuoId = duoRepository.findActiveDuoId(receiver.getId());
         if (activeDuoId.isEmpty()) {
@@ -126,10 +127,10 @@ public class DuoDedicationService {
     public void confirmDelivery(String email, Long dedicationId) {
         requireSupportedRecord();
         DuoDedication dedication = dedicationRepository.findById(dedicationId)
-                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Surpresa não encontrada."));
+                .orElseThrow(() -> new BusinessException(ErrorType.NOT_FOUND, "Surpresa não encontrada."));
 
         if (!dedication.getReceiver().getEmail().equals(email)) {
-            throw new ApplicationException(ErrorType.FORBIDDEN, "Acesso negado.");
+            throw new BusinessException(ErrorType.FORBIDDEN, "Acesso negado.");
         }
 
         dedication.setDelivered(true);
@@ -139,7 +140,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public List<DedicationResponse> getSentDedications(String email) {
         requireSupportedRecord();
-        User sender = userRepository.findByEmail(email).orElseThrow();
+        User sender = user(email);
         return dedicationRepository.findBySenderIdOrderByScheduledDateDesc(sender.getId())
                 .stream()
                 .map(d -> new DedicationResponse(d.getId(), d.getTrackSpotifyId(), d.getTitle(), d.getArtist(),
@@ -150,7 +151,7 @@ public class DuoDedicationService {
     @Transactional(readOnly = true)
     public List<DedicationResponse> getReceivedDedications(String email) {
         requireSupportedRecord();
-        User receiver = userRepository.findByEmail(email).orElseThrow();
+        User receiver = user(email);
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
 
         // Descobre o ID do parceiro atual (se houver)
@@ -175,20 +176,26 @@ public class DuoDedicationService {
     public void deleteDedication(String email, Long dedicationId) {
         requireSupportedRecord();
         DuoDedication dedication = dedicationRepository.findById(dedicationId)
-                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Dedicatória não encontrada."));
+                .orElseThrow(() -> new BusinessException(ErrorType.NOT_FOUND, "Dedicatória não encontrada."));
 
         // Apenas quem enviou pode apagar
         if (!dedication.getSender().getEmail().equals(email)) {
-            throw new ApplicationException(ErrorType.FORBIDDEN,
+            throw new BusinessException(ErrorType.FORBIDDEN,
                     "Você não tem permissão para excluir esta dedicatória.");
         }
 
         dedicationRepository.delete(dedication);
     }
 
+    private User user(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
+                        "Usuário não encontrado. Entre novamente no DuoTune."));
+    }
+
     private void requireSupportedRecord() {
         if (!recordingPolicy.supports(ExperienceRecordType.TRACK_DEDICATION)) {
-            throw new ApplicationException(ErrorType.CONFLICT, "Dedicatórias não estão disponíveis nesta aplicação.");
+            throw new BusinessException(ErrorType.CONFLICT, "Dedicatórias não estão disponíveis nesta aplicação.");
         }
     }
 }

@@ -3,7 +3,6 @@ package br.com.duotune.service;
 import br.com.duotune.dto.MultiTuneVotingDtos.CastTrackVoteRequest;
 import br.com.duotune.dto.MultiTuneVotingDtos.CreateTrackProposalRequest;
 import br.com.duotune.dto.MultiTuneVotingDtos.TrackProposalInfo;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.ParticipantGroup;
@@ -113,7 +112,7 @@ public class MultiTuneQueueVotingService {
 
         MultiTuneGroup lockedGroup = groups.findByIdForUpdate(activeGroup.getId())
                 .filter(g -> g.isActive() && g.hasValidParticipantCount() && g.containsUser(currentUser.getId()))
-                .orElseThrow(() -> new ApplicationException(ErrorType.CONFLICT,
+                .orElseThrow(() -> new BusinessException(ErrorType.CONFLICT,
                         participantLinks.groupChangedMessage()));
 
         if (proposals.existsByGroup_IdAndTrackIdAndStatus(
@@ -251,19 +250,19 @@ public class MultiTuneQueueVotingService {
     private ParticipantGroup requireParticipantGroup(Long userId, Long expectedGroupId) {
         return participantLinks.findActiveGroupFor(userId)
                 .filter(group -> Objects.equals(group.id(), expectedGroupId))
-                .orElseThrow(() -> new ApplicationException(ErrorType.CONFLICT,
+                .orElseThrow(() -> new BusinessException(ErrorType.CONFLICT,
                         participantLinks.groupChangedMessage()));
     }
 
     private void requireOnlineInRoom(Long groupId, Long userId, String message) {
         if (!roomService.isOnlineInGroup(groupId, userId)) {
-            throw new ApplicationException(ErrorType.CONFLICT, message);
+            throw new BusinessException(ErrorType.CONFLICT, message);
         }
     }
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

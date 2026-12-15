@@ -28,23 +28,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApplicationException.class)
     public ResponseEntity<Object> application(ApplicationException error, HttpServletRequest request) {
-        int status = switch (error.getType()) {
-            case INVALID_INPUT -> 400;
-            case UNAUTHENTICATED -> 401;
-            case FORBIDDEN -> 403;
-            case NOT_FOUND -> 404;
-            case CONFLICT -> 409;
-            case UNPROCESSABLE -> 422;
-            case RATE_LIMITED -> 429;
-            case INTEGRATION_FAILURE -> 502;
-            case INTERNAL_FAILURE -> 500;
-        };
-        return response(status, requestCode(request.getRequestURI(), status),
-                error.getMessage() == null ? defaultMessage(request.getRequestURI()) : error.getMessage());
+        return handleTypedError(error.getType(), null, error.getMessage(), request);
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Object> business(BusinessException error, HttpServletRequest request) {
+        if (error.getType() != null) {
+            return handleTypedError(error.getType(), error.getCode(), error.getMessage(), request);
+        }
         int status = switch (error.getCode()) {
             case "USER_NOT_FOUND" -> request.getRequestURI().startsWith("/api/v1/rooms/") ? 400 : 404;
             case "INVITATION_NOT_FOUND", "PLAYLIST_NOT_FOUND", "PARTY_NOT_FOUND", "TRACK_REQUEST_NOT_FOUND",
@@ -63,6 +54,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             default -> request.getRequestURI().startsWith("/api/v1/duos") ? 409 : 400;
         };
         return response(status, error.getCode(), error.getMessage());
+    }
+
+    private ResponseEntity<Object> handleTypedError(ErrorType type, String explicitCode,
+            String message, HttpServletRequest request) {
+        int status = switch (type) {
+            case INVALID_INPUT -> 400;
+            case UNAUTHENTICATED -> 401;
+            case FORBIDDEN -> 403;
+            case NOT_FOUND -> 404;
+            case CONFLICT -> 409;
+            case UNPROCESSABLE -> 422;
+            case RATE_LIMITED -> 429;
+            case INTEGRATION_FAILURE -> 502;
+            case INTERNAL_FAILURE -> 500;
+        };
+        String path = request.getRequestURI();
+        String code = explicitCode != null ? explicitCode : requestCode(path, status);
+        return response(status, code, message == null ? defaultMessage(path) : message);
     }
 
     // Preserva os códigos públicos de cada funcionalidade, inclusive em serviços compartilhados.

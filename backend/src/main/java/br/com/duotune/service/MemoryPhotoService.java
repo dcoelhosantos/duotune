@@ -17,7 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 
 @Service
@@ -55,7 +55,7 @@ public class MemoryPhotoService {
         requireSupportedRecord();
         User user = user(email);
         Duo duo = duos.findActiveDuoByUserId(user.getId())
-                .orElseThrow(() -> new ApplicationException(ErrorType.CONFLICT,
+                .orElseThrow(() -> new BusinessException(ErrorType.CONFLICT,
                         "Forme um Duo para criar um álbum de memórias."));
 
         String normalizedTrackId = trackSpotifyId == null ? "" : trackSpotifyId.strip();
@@ -65,14 +65,14 @@ public class MemoryPhotoService {
                 ? null : trackImageUrl.strip();
 
         if (!SPOTIFY_TRACK_ID.matcher(normalizedTrackId).matches()) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "Selecione uma música válida do Spotify.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "Selecione uma música válida do Spotify.");
         }
         if (normalizedTitle.isEmpty() || normalizedTitle.length() > 255 ||
                 normalizedArtist.isEmpty() || normalizedArtist.length() > 255) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "A música selecionada não tem título ou artista válido.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "A música selecionada não tem título ou artista válido.");
         }
         if (normalizedImageUrl != null && (normalizedImageUrl.length() > 512 || !isHttpUrl(normalizedImageUrl))) {
-            throw new ApplicationException(ErrorType.INVALID_INPUT, "A capa da música tem uma URL inválida.");
+            throw new BusinessException(ErrorType.INVALID_INPUT, "A capa da música tem uma URL inválida.");
         }
 
         MemoryPhoto memory = new MemoryPhoto();
@@ -91,26 +91,26 @@ public class MemoryPhotoService {
         requireSupportedRecord();
         Duo duo = activeDuo(email);
         MemoryPhoto memory = memories.findByIdAndDuoId(id, duo.getId())
-                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Memória não encontrada."));
+                .orElseThrow(() -> new BusinessException(ErrorType.NOT_FOUND, "Memória não encontrada."));
         memories.delete(memory);
     }
 
     private Duo activeDuo(String email) {
         User user = user(email);
         return duos.findActiveDuoByUserId(user.getId())
-                .orElseThrow(() -> new ApplicationException(ErrorType.CONFLICT,
+                .orElseThrow(() -> new BusinessException(ErrorType.CONFLICT,
                         "Forme um Duo para acessar o álbum de memórias."));
     }
 
     private void requireSupportedRecord() {
         if (!recordingPolicy.supports(ExperienceRecordType.MEMORY_ALBUM)) {
-            throw new ApplicationException(ErrorType.CONFLICT, "O álbum de memórias não está disponível nesta aplicação.");
+            throw new BusinessException(ErrorType.CONFLICT, "O álbum de memórias não está disponível nesta aplicação.");
         }
     }
 
     private User user(String email) {
         return users.findByEmail(email).orElseThrow(() ->
-                new ApplicationException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
+                new BusinessException(ErrorType.UNAUTHENTICATED, "Usuário não encontrado. Entre novamente no DuoTune."));
     }
 
     private boolean isHttpUrl(String value) {

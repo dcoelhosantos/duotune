@@ -1,7 +1,6 @@
 package br.com.duotune.service;
 
 import br.com.duotune.dto.RecentPlay;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.model.MultiTuneGroup;
@@ -79,7 +78,7 @@ class MultiTuneMatchServiceTest {
         when(listeningHistory.recent(bob)).thenReturn(List.of());
         when(listeningHistory.recent(carol)).thenReturn(List.of(play("c", "artist-c")));
 
-        ApplicationException error = assertThrows(ApplicationException.class, () -> service.calculate(EMAIL));
+        BusinessException error = assertThrows(BusinessException.class, () -> service.calculate(EMAIL));
 
         assertEquals(ErrorType.UNPROCESSABLE, error.getType());
         verify(matches, never()).save(any());
@@ -93,7 +92,7 @@ class MultiTuneMatchServiceTest {
                 .thenReturn(Optional.of(before), Optional.of(after));
         when(listeningHistory.recent(any())).thenReturn(List.of(play("shared", "artist")));
 
-        ApplicationException error = assertThrows(ApplicationException.class, () -> service.calculate(EMAIL));
+        BusinessException error = assertThrows(BusinessException.class, () -> service.calculate(EMAIL));
 
         assertEquals(ErrorType.CONFLICT, error.getType());
         verify(matches, never()).save(any());

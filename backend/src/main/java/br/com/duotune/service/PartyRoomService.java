@@ -4,7 +4,6 @@ import br.com.duotune.dto.PartyRoomDtos.CloseRoomRequest;
 import br.com.duotune.dto.PartyRoomDtos.CloseRoomResponse;
 import br.com.duotune.dto.PartyRoomDtos.RoomInfo;
 import br.com.duotune.dto.PlaylistResponse;
-import br.com.duotune.exception.ApplicationException;
 import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.framework.model.ExperienceRecordType;
@@ -185,7 +184,7 @@ public class PartyRoomService {
 
     private User user(String email) {
         return users.findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorType.UNAUTHENTICATED,
+                .orElseThrow(() -> new BusinessException(ErrorType.UNAUTHENTICATED,
                         "Usuário não encontrado. Entre novamente."));
     }
 

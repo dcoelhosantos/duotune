@@ -1,7 +1,7 @@
 package br.com.duotune.service;
 
 import br.com.duotune.dto.PlaylistTrackResponse;
-import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import br.com.duotune.port.music.TrackCatalog;
 import java.util.HashSet;
@@ -27,11 +27,11 @@ public class RoomPlaylistService {
             Set<String> selected = new HashSet<>(trackIds);
             if (selected.isEmpty() || selected.contains(null) || selected.size() != trackIds.size()
                     || !tracks.stream().map(item -> item.trackSpotifyId()).toList().containsAll(selected)) {
-                throw new ApplicationException(ErrorType.INVALID_INPUT, "Selecione músicas válidas desta playlist. Atualize a prévia e tente novamente.");
+                throw new BusinessException(ErrorType.INVALID_INPUT, "Selecione músicas válidas desta playlist. Atualize a prévia e tente novamente.");
             }
             tracks = tracks.stream().filter(item -> selected.contains(item.trackSpotifyId())).toList();
         }
-        if (tracks.isEmpty()) throw new ApplicationException(ErrorType.CONFLICT, "Esta playlist está vazia.");
+        if (tracks.isEmpty()) throw new BusinessException(ErrorType.CONFLICT, "Esta playlist está vazia.");
         return tracks;
     }
 

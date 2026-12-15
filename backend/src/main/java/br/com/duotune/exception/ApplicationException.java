@@ -1,5 +1,6 @@
 package br.com.duotune.exception;
 
+/** Exceção para falhas internas do sistema ou de integração externa (ex.: APIs externas e banco de dados). */
 public class ApplicationException extends RuntimeException {
     private final ErrorType type;
 

@@ -3,6 +3,7 @@ package br.com.duotune.integration.spotify;
 import br.com.duotune.model.TrackMetadata;
 import br.com.duotune.repository.TrackMetadataRepository;
 import br.com.duotune.exception.ApplicationException;
+import br.com.duotune.exception.BusinessException;
 import br.com.duotune.exception.ErrorType;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -131,7 +132,7 @@ public class SpotifyService {
                 return body;
             });
         } catch (HttpClientErrorException.NotFound error) {
-            throw new ApplicationException(ErrorType.NOT_FOUND, "Música não encontrada no Spotify.");
+            throw new BusinessException(ErrorType.NOT_FOUND, "Música não encontrada no Spotify.");
         } catch (HttpClientErrorException.TooManyRequests error) {
             throw new ApplicationException(ErrorType.RATE_LIMITED,
                     "O Spotify recebeu muitas solicitações. Aguarde um pouco e tente novamente.");
